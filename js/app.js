@@ -274,7 +274,7 @@ function ask(title, text, ok, danger = false) {
 const card = it => `<button type="button" class="card" data-item="${esc(it.id)}">
   <span class="pic">${pic(it)}${it.fav ? `<span class="fav">${I.heartFill}</span>` : ''}</span>
   <span class="nm">${esc(it.name)}</span>
-  <span class="sub"><i class="dot" style="--c:${safeHex(it.color)}"></i>${esc(subLabel(it) || colorName(it.color))} · ${wornText(it)}</span>
+  <span class="sub"><i class="dot" style="--c:${safeHex(it.color)}"></i><span class="t">${esc(subLabel(it) || colorName(it.color))} · ${wornText(it)}</span></span>
 </button>`;
 const ghost = (cat, sub = '', label = '') => `<button type="button" class="card ghost-card" data-add="${cat}" data-sub="${esc(sub)}"><span class="pic"><span>${I.plus}${esc(label || 'Add ' + catOf(cat).one)}</span></span></button>`;
 const ocard = (o, attr = 'data-outfit') => `<button type="button" class="ocard" ${attr}="${esc(o.id)}">${collage(o.parts)}
@@ -289,6 +289,7 @@ function route() {
   const next = VIEWS.includes(h) ? h : 'closet';
   const changed = next !== view;
   view = next;
+  document.body.dataset.view = view;
   for (const v of VIEWS) $('#v-' + v).hidden = v !== view;
   for (const a of $$('.tabs a')) { if (a.dataset.tab === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   if (changed) $('#main').scrollTop = 0;
@@ -352,6 +353,10 @@ function renderCloset() {
       ...subsFor(cl.cat).map(s => chip('data-subchip', s.k, esc(s.l), sc[s.k] || 0, cl.sub === s.k)),
       sc['-'] ? chip('data-subchip', '-', 'Other', sc['-'], cl.sub === '-') : ''].join(''));
   } else subBar.hidden = true;
+  for (const bar of ['#cat-chips', '#sub-chips']) {
+    const on = $(bar + ' [aria-pressed=true]');
+    if (on) { const b = $(bar); b.scrollLeft = Math.max(0, on.offsetLeft - (b.clientWidth - on.offsetWidth) / 2); }
+  }
 
   const body = $('#closet-body');
   if (!all.length) { html(body, starterHTML() + emptyCloset()); return; }
@@ -504,7 +509,7 @@ function openItemForm(existing, preset = {}) {
     <fieldset class="fld"><legend>Color <small id="cname"></small></legend><div class="swatches" id="fcol"></div></fieldset>
     <fieldset class="fld" id="patfld"><legend>Pattern</legend><div class="chips wrap" id="fpat"></div></fieldset>
     <fieldset class="fld"><legend>Seasons</legend><div class="chips wrap" id="fsea"></div></fieldset>
-    <div class="two">
+    <div class="pair">
       <label class="fld"><span>Brand</span><input type="text" id="fbrand" maxlength="40" autocomplete="off"></label>
       <label class="fld"><span>Price</span><input id="fprice" inputmode="decimal" maxlength="10" autocomplete="off" placeholder="Optional"></label>
     </div>
@@ -553,7 +558,13 @@ function openItemForm(existing, preset = {}) {
   }
   function process(first) {
     photo.out = photo.cut ? Imaging.cutout(photo.orig, photo.strength) : photo.orig;
-    if (photo.cut && first && (photo.out.removed < 0.04 || photo.out.removed > 0.96)) {
+    // White-on-white shots can lose the whole piece at the default strength: try gentler ones first.
+    for (const st of first && photo.cut ? [22, 10] : []) {
+      if (photo.out.removed > 0.04 && photo.out.removed < 0.9) break;
+      photo.strength = st; q('#pstr').value = st;
+      photo.out = Imaging.cutout(photo.orig, st);
+    }
+    if (photo.cut && first && (photo.out.removed < 0.04 || photo.out.removed > 0.9)) {
       photo.cut = false; q('#pcut').checked = false; photo.out = photo.orig;
       q('#phint').textContent = 'The background wasn’t plain enough to remove, so the full photo is kept. You can try the switch anyway.';
     } else if (first) q('#phint').textContent = photo.cut ? 'Background removed. If it ate into the piece, lower the strength or switch it off.' : '';
@@ -649,7 +660,7 @@ const ROWS = [
   { k: 'outer', label: 'Layer', cats: ['outer'], none: true, w: 1.1 },
   { k: 'top', label: 'Top or dress', cats: ['top', 'dress'], w: 1.25 },
   { k: 'bottom', label: 'Bottom', cats: ['bottom'], w: 1.3 },
-  { k: 'shoes', label: 'Shoes', cats: ['shoes'], w: 1.1 },
+  { k: 'shoes', label: 'Shoes', cats: ['shoes'], w: 1.2 },
   { k: 'bag', label: 'Bag', cats: ['bag'], none: true, w: 0.8 },
   { k: 'acc', label: 'Extra', cats: ['acc'], none: true, w: 0.75 },
 ];

@@ -1,0 +1,44 @@
+# Srotos Outfitter
+
+A phone-friendly wardrobe organizer. Photograph your clothes, sort them into sections and sub-sections, swipe pieces together to see outfits, and plan what to wear each day.
+
+## What it does
+
+- **Closet**: seven sections (Tops, Bottoms, Dresses, Outerwear, Shoes, Bags, Accessories), each with its own sub-sections, such as Shoes › Sneakers, Ankle boots, Knee-high boots, Snow boots, Heels, Flats & loafers and Sandals. You can add your own sub-sections from the add form. Search by name, color, brand or season, and sort by newest, most or least worn, color, or A to Z.
+- **Photos**: pick or take a photo and the plain background is removed on the device, then the photo is trimmed to the piece and its main color is picked for you. Pieces without a photo are drawn in the color and pattern you choose.
+- **Mix**: one swipeable row per layer (layer, top or dress, bottom, shoes, plus bag and extra if you turn them on). Lock a row to keep it while **Shuffle** changes the rest. Shuffle prefers combinations whose colors and seasons go together, and picking a dress folds the bottom row away.
+- **Outfits**: saved looks shown as flat-lays, filtered by occasion or favorites. Log "Wore it today", plan a look for a date, or reopen it in Mix to edit.
+- **Plan**: the next seven days (or any week), with a quick "Surprise me" that favors outfits you haven't worn lately.
+- **Insights**: counts by section, a strip of your wardrobe's colors, most-worn pieces, pieces waiting to be worn, and cost per wear when you enter prices.
+- **Backup**: export everything, photos included, to a `.json` file and import it again on any device.
+
+## Where your data lives
+
+- On a normal web host, the closet is stored in the browser with IndexedDB, so it stays on that phone or computer. Use **Settings › Export a backup** to move it or keep it safe.
+- When the page runs as a Claude artifact, each person's closet is saved privately to their Claude account, so it is the same on phone and laptop.
+
+## Run it
+
+It is a static site with no build step.
+
+```bash
+python3 -m http.server 8000
+```
+
+Then open http://localhost:8000 on your computer, or http://YOUR-COMPUTER-IP:8000 on a phone on the same Wi-Fi.
+
+To put it online for free with GitHub Pages: in the repository, open **Settings › Pages**, choose **Deploy from a branch**, pick the branch and the `/ (root)` folder, and save. On your phone, open the address GitHub gives you and use **Add to Home Screen** to get an app icon. It keeps working offline after the first visit.
+
+## Files
+
+| File | What it is |
+| --- | --- |
+| `index.html` | Page structure and the five tabs |
+| `styles.css` | Look and layout, phone first, light and dark |
+| `js/app.js` | Closet, Mix, Outfits, Plan, Insights, settings |
+| `js/shapes.js` | Drawn garments for pieces without photos |
+| `js/imaging.js` | Background removal, trimming and color picking |
+| `js/store.js` | Saving: browser storage, or Claude account storage |
+| `sw.js`, `manifest.webmanifest`, `icons/` | Install to home screen and offline use |
+
+Personal photos used to pre-fill a closet live in `mine/`, which is git-ignored so they never land in this public repository.
