@@ -1,0 +1,5 @@
+# Personal photos stay out of the public repo; they are published only to the private Claude artifact.
+mine/
+private/
+node_modules/
+.DS_Store
