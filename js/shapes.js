@@ -102,7 +102,7 @@ const Shapes = (() => {
     const pat = ['stripes', 'checks', 'dots'].includes(item.pattern) ? item.pattern : '';
     const fill = pat ? `url(#${id}p)` : c;
     const soleC = lum(c) < 0.22 ? mixc(c, '#ffffff', 0.18) : mixc(c, '#2a1a1f', 0.45);
-    let out = `<svg class="shape ${cls}" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><defs>${patternDef(id + 'p', pat, c, c2)}<linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></linearGradient></defs><g stroke="${line}" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round">`;
+    let out = `<svg class="shape ${cls}" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><defs>${patternDef(id + 'p', pat, c, c2)}<linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></linearGradient></defs><g stroke="${line}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">`;
     for (const d of s.f) out += `<path d="${d}" fill="${fill}"/><path d="${d}" fill="url(#${id}s)" stroke="none"/>`;
     if (s.sole) out += `<path d="${s.sole}" fill="${soleC}"/>`;
     for (const [d, w] of s.s || []) out += `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}"/>`;
