@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Srotos Outfitter</title>
-<meta name="claude:search" content="A phone-friendly wardrobe organizer: photograph your clothes, sort them into sections and sub-sections, and swipe through tops, bottoms, layers and shoes to mix outfits. Save looks, plan what to wear each day of the week and see which pieces you wear most. Looks like a handmade scrapbook or zine in shades of blue: baby-blue paper, navy ink, ransom-note lettering, taped polaroid cards, clothes as white-edged stickers and a cobalt cutting mat for mixing.">
+<meta name="claude:search" content="A phone-friendly wardrobe organizer: photograph your clothes, sort them into sections and sub-sections, and swipe through tops, bottoms, layers and shoes to mix outfits. Add a batch of photos at once, save looks, log today’s outfit in one tap, plan the week and see which pieces you wear most. Looks like a handmade scrapbook or zine in shades of blue: baby-blue paper, navy ink, ransom-note lettering, taped polaroid cards, clothes as white-edged stickers and a cobalt cutting mat for mixing.">
 <meta name="description" content="Organize your wardrobe, mix outfits by swiping, plan the week.">
 <meta name="theme-color" content="#cfe3ff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0b1640" media="(prefers-color-scheme: dark)">
@@ -25,7 +25,7 @@
   <h1 class="brand"><span class="vh">Srotos Outfitter</span><span class="rn" aria-hidden="true"><b>S</b><b>r</b><b>o</b><b>t</b><b>o</b><b>s</b></span><span class="hand" aria-hidden="true">outfitter</span></h1>
   <div class="top-acts">
     <claude-share></claude-share>
-    <button class="icon-btn" id="settings-btn" type="button" aria-label="Settings and backup">
+    <button class="icon-btn" id="settings-btn" type="button" aria-label="Settings, backup and help" title="Settings, backup and help">
       <svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
     </button>
   </div>
@@ -50,7 +50,8 @@
     <div class="tools">
       <label class="search">
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-        <input id="q" type="search" placeholder="Search your closet" autocomplete="off" aria-label="Search your closet">
+        <input id="q" type="search" placeholder="Search by name, color, brand…" autocomplete="off" aria-label="Search your closet">
+        <button type="button" class="qx" id="qx" aria-label="Clear search" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </label>
       <select id="sort" aria-label="Sort pieces">
         <option value="new">Newest</option>
@@ -73,6 +74,7 @@
     <div class="mixwrap">
       <div class="mixmain">
         <p class="mixctx" id="mix-ctx" hidden></p>
+        <div class="tip" id="mix-tip" hidden></div>
         <div class="chips scroll rowchips" id="row-chips" aria-label="Layers to include"></div>
         <div class="stage" id="stage"></div>
         <div class="mixacts">

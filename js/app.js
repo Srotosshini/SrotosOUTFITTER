@@ -247,13 +247,21 @@ function toast(msg, label = '', fn = null, onExpire = null) {
 }
 function note(msg) { const n = $('#notice'); n.textContent = msg; n.hidden = !msg; }
 const head = (title, sub = '') => `<header class="sh-h"><div><h3>${title}</h3>${sub}</div><button type="button" class="x" data-close aria-label="Close">${I.x}</button></header>`;
-function sheet(inner, onClose) {
+// guard: optional function that returns (or resolves to) true when it's fine to close, e.g. after "Discard changes?"
+function sheet(inner, onClose, guard) {
   const d = document.createElement('dialog');
   d.className = 'sheet';
   d.innerHTML = `<div class="sh-in">${inner}</div>`;
   document.body.append(d);
   hydrate(d);
-  d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
+  let asking = false;
+  d.tryClose = async () => {
+    if (asking || !d.open) return;
+    if (guard) { asking = true; const ok = await guard(); asking = false; if (!ok) return; }
+    d.close();
+  };
+  d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.tryClose(); });
+  d.addEventListener('cancel', e => { if (guard) { e.preventDefault(); d.tryClose(); } });
   d.addEventListener('close', () => {
     const t = $('#toast');
     if (d.contains(t)) document.body.append(t);
@@ -261,13 +269,41 @@ function sheet(inner, onClose) {
     if (onClose) onClose();
   });
   d.showModal();
+  dragToClose(d);
   return d;
 }
+// On phones, pull a sheet down by its header to close it.
+function dragToClose(d) {
+  const h = $('.sh-h', d);
+  if (!h || matchMedia('(min-width: 700px)').matches) return;
+  h.style.touchAction = 'none';
+  let y0 = null, dy = 0;
+  h.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' || e.target.closest('button, a, input')) return;
+    y0 = e.clientY; dy = 0; d.style.transition = 'none';
+    try { h.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
+  });
+  h.addEventListener('pointermove', e => {
+    if (y0 === null) return;
+    dy = Math.max(0, e.clientY - y0);
+    d.style.transform = `translateY(${dy}px)`;
+  });
+  const end = () => {
+    if (y0 === null) return;
+    y0 = null;
+    d.style.transition = 'transform .2s';
+    d.style.transform = '';
+    if (dy > 90) d.tryClose();
+  };
+  h.addEventListener('pointerup', end);
+  h.addEventListener('pointercancel', end);
+}
+const discard = (what = 'your changes') => ask('Discard ' + what + '?', 'You haven’t saved yet, so this will be lost.', 'Discard', true);
 function ask(title, text, ok, danger = false) {
   return new Promise(res => {
     let answer = false;
     const d = sheet(`${head(esc(title))}<p class="lead">${esc(text)}</p>
-      <div class="acts"><button type="button" class="btn ${danger ? 'coral' : 'plum'}" data-ok>${esc(ok)}</button><button type="button" class="btn soft" data-close>Cancel</button></div>`, () => res(answer));
+      <div class="acts"><button type="button" class="btn ${danger ? 'warn' : 'plum'}" data-ok>${esc(ok)}</button><button type="button" class="btn soft" data-close>Cancel</button></div>`, () => res(answer));
     $('[data-ok]', d).onclick = () => { answer = true; d.close(); };
   });
 }
@@ -333,6 +369,25 @@ function starterHTML() {
   </section>`;
 }
 
+// A strip at the top of the closet for today's outfit: one tap to log it, plan it or mix one.
+function todayHTML() {
+  const k = today(), e = S.plan.get(k), o = e && S.outfits.get(e.outfitId);
+  let txt, act;
+  if (o) {
+    txt = `<b>${esc(o.name)}</b><span>${e.worn ? `${I.check} Worn today` : 'Planned for today'}</span>`;
+    act = e.worn ? '' : `<button type="button" class="btn coral sm" data-today="wear">${I.check} I wore it</button>`;
+  } else {
+    txt = `<b>What are you wearing?</b><span>Nothing planned yet</span>`;
+    act = S.outfits.size
+      ? `<button type="button" class="btn soft sm" data-today="pick">Pick an outfit</button>`
+      : `<button type="button" class="btn soft sm" data-today="mix">${I.mix} Mix one</button>`;
+  }
+  return `<section class="today">
+    <button type="button" class="today-open" data-today="open" aria-label="Open today’s plan">${o ? collage(o.parts) : `<span class="plus">${I.cal}</span>`}</button>
+    <div class="today-tx"><small>Today, ${esc(fmtDay(k, { weekday: 'long' }))}</small>${txt}</div>${act}
+  </section>`;
+}
+
 function renderCloset() {
   const all = [...S.items.values()];
   $('#closet-count').textContent = all.length ? plural(all.length, 'piece') : '';
@@ -373,7 +428,7 @@ function renderCloset() {
   }
 
   if (cl.cat === 'all') {
-    html(body, starterHTML() + CATS.map(c => {
+    html(body, starterHTML() + todayHTML() + CATS.map(c => {
       const list = sorted(all.filter(i => i.cat === c.k));
       const subs = [...new Set(list.map(subLabel).filter(Boolean))].slice(0, 3).join(', ');
       return `<section>
@@ -408,8 +463,9 @@ function emptyCloset() {
   return `<div class="empty">
     <div class="hero-rack">${rack.map(r => `<span class="pic">${Shapes.svg(shapeItem(r))}</span>`).join('')}</div>
     <h3>Let’s fill your closet</h3>
-    <p>Snap a piece on a plain background and the background comes right off. No photo? Skip it and we’ll draw it in your color.</p>
-    <div class="acts"><button type="button" class="btn coral" data-add="top">${I.camera} Add a piece</button><button type="button" class="btn soft" data-act="sample">Try a sample closet</button></div>
+    <p>Snap a piece on a plain background and the background comes right off. You can pick several photos at once. No photo? Skip it and we’ll draw it in your color.</p>
+    <div class="acts"><button type="button" class="btn coral" data-add="top">${I.camera} Add clothes</button><button type="button" class="btn soft" data-act="sample">Try a sample closet</button></div>
+    <button type="button" class="linkbtn" data-act="help">How does this work?</button>
   </div>`;
 }
 
@@ -438,7 +494,7 @@ function openItem(id) {
         ${it.notes ? `<p class="notes" style="margin-top:12px">${esc(it.notes)}</p>` : ''}
         <div class="acts">
           <button type="button" class="btn coral" data-a="style">${I.mix} Style it</button>
-          <button type="button" class="btn soft" data-a="wear">${I.check} Wore it today</button>
+          ${it.lastWorn === today() ? `<button type="button" class="btn soft" disabled>${I.check} Worn today</button>` : `<button type="button" class="btn soft" data-a="wear">${I.check} Wore it today</button>`}
           <button type="button" class="btn soft" data-a="fav">${favBtn(it.fav)}</button>
           <button type="button" class="btn ghost" data-a="edit">${I.edit} Edit</button>
           <button type="button" class="btn ghost danger" data-a="del">${I.trash} Delete</button>
@@ -465,6 +521,8 @@ function openItem(id) {
 }
 function wearItem(id, date = today()) {
   const it = S.items.get(id);
+  if (!it) return;
+  if (it.lastWorn === date) return toast(`${it.name} is already logged for today`);
   undoable(`Logged ${it.name} for today`, () => {
     const n = clone(it); n.wears = (n.wears || 0) + 1; n.lastWorn = later(n.lastWorn, date); save('items', n);
   });
@@ -476,48 +534,66 @@ function deleteItem(id) {
 
 /* ---------- add / edit form ---------- */
 const baseItem = () => ({ id: uid('i'), name: '', cat: 'top', sub: '', color: '#1f2c4c', pattern: 'solid', seasons: [], brand: '', price: null, notes: '', fav: false, img: null, cut: false, wears: 0, lastWorn: null, created: Date.now() });
+// What a piece is called when its name is left blank, e.g. "Navy jeans", "Black knee-high boots".
+const ONE = {
+  tee: 'T-shirt', shirt: 'shirt', knit: 'sweater', tank: 'tank top', hoodie: 'hoodie', longsleeve: 'long-sleeve top',
+  jeans: 'jeans', trousers: 'trousers', skirt: 'skirt', shorts: 'shorts', leggings: 'leggings',
+  mini: 'mini dress', midi: 'midi dress', jumpsuit: 'jumpsuit',
+  jacket: 'jacket', blazer: 'blazer', coat: 'coat', puffer: 'puffer jacket', cardigan: 'cardigan',
+  sneakers: 'sneakers', ankle: 'ankle boots', kneehigh: 'knee-high boots', snow: 'snow boots', heels: 'heels', flats: 'flats', sandals: 'sandals',
+  tote: 'tote bag', crossbody: 'crossbody bag', backpack: 'backpack', clutch: 'clutch',
+  jewelry: 'jewelry', hat: 'hat', scarf: 'scarf', belt: 'belt', sunglasses: 'sunglasses',
+};
+const CAT_ONE = { top: 'top', bottom: 'bottoms', dress: 'dress', outer: 'jacket', shoes: 'shoes', bag: 'bag', acc: 'accessory' };
 function autoName(f) {
-  const sl = subLabel(f);
-  const kind = sl ? sl.replace(/s( &.*)?$/i, '').replace(/ & .*$/, '') : catOf(f.cat).one;
-  return `${colorName(f.color)} ${kind.toLowerCase()}`;
+  const kind = f.sub && f.sub[0] === '~' ? f.sub.slice(1).toLowerCase() : ONE[f.sub] || CAT_ONE[f.cat] || 'piece';
+  return `${colorName(f.color)} ${kind}`;
 }
 
 function openItemForm(existing, preset = {}) {
   const f = existing ? clone(existing) : Object.assign(baseItem(), { cat: CAT[preset.cat] ? preset.cat : 'top', sub: preset.sub || '' });
-  let photo = null, dropPhoto = false, colorTouched = !!existing;
+  let photo = null, dropPhoto = false, colorTouched = !!existing, dirty = false;
   const canPhoto = store.photos;
+  const extras = !!(existing && ((existing.seasons || []).length || existing.brand || existing.price != null || existing.notes || (existing.pattern && existing.pattern !== 'solid')));
   const d = sheet(`${head(existing ? 'Edit piece' : 'Add a piece')}
   <form class="form" novalidate>
     <div class="photo">
       <div class="pv" id="pv"></div>
       <div class="pbtns"${canPhoto ? '' : ' hidden'}>
-        <label class="btn soft">${I.camera}<span id="ptxt">${f.img ? 'Change photo' : 'Add a photo'}</span><input type="file" accept="image/*" id="pfile"></label>
+        <label class="btn soft">${I.camera}<span id="ptxt">${f.img ? 'Change photo' : existing ? 'Add a photo' : 'Take or pick photos'}</span><input type="file" accept="image/*" id="pfile"${existing ? '' : ' multiple'}></label>
         <button type="button" class="btn ghost" id="prm"${f.img ? '' : ' hidden'}>Remove photo</button>
       </div>
       <div class="cutrow" id="cutrow" hidden>
         <label class="switch"><input type="checkbox" id="pcut" checked> Remove background</label>
-        <label class="small" for="pstr">Removal strength</label>
+        <label class="small" for="pstr">How much to remove</label>
         <input type="range" id="pstr" min="1" max="100" value="40">
       </div>
-      <p class="hint" id="phint">${canPhoto ? 'Shoot it on a plain background (bed sheet, floor, wall) and the background comes right off. No photo? We’ll draw it in your color.' : 'We’ll draw this piece in the color you pick.'}</p>
+      <p class="hint" id="phint">${canPhoto ? `Shoot it on a plain background (bed sheet, floor, wall) and the background comes right off.${existing ? '' : ' Pick several photos to add a batch at once.'} No photo? We’ll draw it in your color.` : 'We’ll draw this piece in the color you pick.'}</p>
     </div>
-    <label class="fld"><span>Name</span><input type="text" id="fname" maxlength="60" placeholder="e.g. Black knee-high boots" autocomplete="off"></label>
     <fieldset class="fld"><legend>Section</legend><div class="chips wrap" id="fcat"></div></fieldset>
     <fieldset class="fld"><legend>Sub-section</legend><div class="chips wrap" id="fsub"></div>
       <div class="newsub" id="newsub" hidden><input type="text" id="newsubin" maxlength="30" placeholder="e.g. Platform boots" aria-label="New sub-section name" autocomplete="off"><button type="button" class="btn soft sm" id="newsubok">Add</button></div>
     </fieldset>
     <fieldset class="fld"><legend>Color <small id="cname"></small></legend><div class="swatches" id="fcol"></div></fieldset>
-    <fieldset class="fld" id="patfld"><legend>Pattern</legend><div class="chips wrap" id="fpat"></div></fieldset>
-    <fieldset class="fld"><legend>Seasons</legend><div class="chips wrap" id="fsea"></div></fieldset>
-    <div class="pair">
-      <label class="fld"><span>Brand</span><input type="text" id="fbrand" maxlength="40" autocomplete="off"></label>
-      <label class="fld"><span>Price</span><input id="fprice" inputmode="decimal" maxlength="10" autocomplete="off" placeholder="Optional"></label>
-    </div>
-    <label class="fld"><span>Notes</span><textarea id="fnotes" maxlength="400" rows="2" placeholder="Fit, care, what it goes with…"></textarea></label>
+    <label class="fld"><span>Name <small>optional, leave it blank and we’ll use the one shown</small></span><input type="text" id="fname" maxlength="60" autocomplete="off"></label>
+    <details class="more"${extras ? ' open' : ''}><summary>More details <small>pattern, seasons, brand, price, notes</small></summary>
+      <div class="form-in">
+        <fieldset class="fld" id="patfld"><legend>Pattern</legend><div class="chips wrap" id="fpat"></div></fieldset>
+        <fieldset class="fld"><legend>Seasons</legend><div class="chips wrap" id="fsea"></div></fieldset>
+        <div class="pair">
+          <label class="fld"><span>Brand</span><input type="text" id="fbrand" maxlength="40" autocomplete="off"></label>
+          <label class="fld"><span>Price</span><input id="fprice" inputmode="decimal" maxlength="10" autocomplete="off" placeholder="Optional"></label>
+        </div>
+        <label class="fld"><span>Notes</span><textarea id="fnotes" maxlength="400" rows="2" placeholder="Fit, care, what it goes with…"></textarea></label>
+      </div>
+    </details>
     <label class="switch"><input type="checkbox" id="ffav"> Favorite</label>
-    <div class="formbar"><button type="submit" class="btn coral wide" id="fsave">${existing ? 'Save changes' : 'Add to closet'}</button></div>
-  </form>`);
+    <div class="formbar">${existing ? '<button type="submit" class="btn coral" id="fsave">Save changes</button>'
+      : '<button type="submit" class="btn coral" id="fsave">Add to closet</button><button type="button" class="btn soft" id="fnext">Add &amp; next</button>'}</div>
+  </form>`, null, () => (dirty ? discard(existing ? 'your changes' : 'this piece') : true));
   const q = s => $(s, d);
+  d.addEventListener('input', () => { dirty = true; });
+  d.addEventListener('change', () => { dirty = true; });
   q('#fname').value = f.name;
   q('#fbrand').value = f.brand || '';
   q('#fprice').value = f.price != null ? f.price : '';
@@ -548,6 +624,8 @@ function openItemForm(existing, preset = {}) {
     q('#cname').textContent = colorName(f.color) + (fromPhoto ? ' · picked from your photo' : '');
     preview();
   }
+  // The name box shows what the piece will be called if it's left blank.
+  const nameHint = () => { q('#fname').placeholder = autoName(f); };
   function preview() {
     const pv = q('#pv');
     const hasPhoto = !!photo || (f.img && !dropPhoto);
@@ -574,11 +652,13 @@ function openItemForm(existing, preset = {}) {
 
   renderSubs();
   setColor(f.color);
+  nameHint();
 
   d.addEventListener('change', e => {
     const t = e.target;
     if (t.name === 'fcat') { f.cat = t.value; if (f.sub && !subsFor(f.cat).some(s => s.k === f.sub) && f.sub[0] !== '~') f.sub = ''; renderSubs(); preview(); }
     if (t.name === 'fsub') { f.sub = t.value; preview(); }
+    if (t.name === 'fcat' || t.name === 'fsub' || t.name === 'fcol' || t.id === 'fcustom') nameHint();
     if (t.name === 'fpat') { f.pattern = t.value; preview(); }
     if (t.name === 'fcol') { colorTouched = true; setColor(t.value); }
     if (t.id === 'fcustom') { colorTouched = true; setColor(t.value); }
@@ -606,12 +686,14 @@ function openItemForm(existing, preset = {}) {
     const known = subsFor(f.cat).find(s => s.l.toLowerCase() === v.toLowerCase());
     f.sub = known ? known.k : '~' + v.slice(0, 30);
     q('#newsubin').value = ''; q('#newsub').hidden = true;
-    renderSubs(); preview();
+    renderSubs(); preview(); nameHint();
   }
   async function choose(input) {
-    const file = input.files && input.files[0];
+    const files = [...(input.files || [])];
+    const file = files[0];
     input.value = '';
     if (!file) return;
+    if (files.length > 1 && !existing) { d.close(); openBatch(files, { cat: f.cat, sub: f.sub }); return; }
     try {
       q('#phint').textContent = 'Working on your photo…';
       const img = await Imaging.load(file);
@@ -620,12 +702,16 @@ function openItemForm(existing, preset = {}) {
       q('#pcut').checked = true; q('#pstr').value = 40; q('#pstr').disabled = false;
       q('#cutrow').hidden = false; q('#prm').hidden = false; q('#ptxt').textContent = 'Change photo';
       process(true);
+      nameHint();
     } catch (err) { q('#phint').textContent = err.message || 'That photo couldn’t be opened.'; }
   }
 
-  q('form').addEventListener('submit', async e => {
-    e.preventDefault();
-    const btn = q('#fsave');
+  q('form').addEventListener('submit', e => { e.preventDefault(); saveForm(false); });
+  q('#fnext')?.addEventListener('click', () => saveForm(true));
+  async function saveForm(next) {
+    const btn = next ? q('#fnext') : q('#fsave');
+    const label = btn.innerHTML;
+    if (btn.disabled) return;
     f.name = q('#fname').value.trim() || autoName(f);
     f.brand = q('#fbrand').value.trim();
     const pr = parseFloat(q('#fprice').value.replace(/[^0-9.,]/g, '').replace(',', '.'));
@@ -644,15 +730,152 @@ function openItemForm(existing, preset = {}) {
     } catch (err) {
       console.error(err);
       toast(err && err.message ? err.message : 'Couldn’t save the photo. Try again.');
-      btn.disabled = false; btn.textContent = existing ? 'Save changes' : 'Add to closet';
+      btn.disabled = false; btn.innerHTML = label;
       return;
     }
     save('items', f);
     if (old) persist(() => store.delImage(old));
     d.close();
-    render();
-    toast(existing ? 'Saved' : `Added to ${catOf(f.cat).label}${subLabel(f) ? ' › ' + subLabel(f) : ''}`, existing ? '' : 'Add another', existing ? null : () => openItemForm(null, { cat: f.cat, sub: f.sub }));
+    if (next) {
+      render();
+      openItemForm(null, { cat: f.cat, sub: f.sub });
+      toast(`Added ${f.name}. Ready for the next one.`);
+      return;
+    }
+    placed(f, !!existing);
+  }
+}
+// After a save: show the piece where it landed, or offer a way to get there.
+function placed(f, existing) {
+  if (view === 'mix' && !existing) {
+    const r = ROWS.find(x => x.cats.includes(f.cat));
+    if (r) { mix.on[r.k] = true; mix.sel[r.k] = f.id; }
+  }
+  render();
+  if (existing) return toast('Saved');
+  const where = catOf(f.cat).label + (subLabel(f) ? ' › ' + subLabel(f) : '');
+  if (view === 'closet' && flash(f.id)) return toast(`Added to ${where}`);
+  toast(`Added to ${where}`, 'See it', () => showInCloset(f.cat, [f.id]));
+}
+function showInCloset(cat, ids) {
+  Object.assign(cl, { cat, sub: 'all', q: '', fav: false });
+  $('#q').value = '';
+  go('closet');
+  setTimeout(() => ids.forEach(flash), 80);
+}
+function flash(id) {
+  const el = $$('#closet-body .card[data-item]').find(e => e.dataset.item === id);
+  if (!el) return false;
+  el.scrollIntoView({ block: 'center', inline: 'center', behavior: reduced ? 'auto' : 'smooth' });
+  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+  setTimeout(() => el.classList.remove('flash'), 1900);
+  return true;
+}
+
+/* ---------- add several photos at once ---------- */
+// Same automatic cut-out as the single form: gentler strengths for white-on-white shots, full photo if nothing comes off.
+function autoCut(orig) {
+  let out = Imaging.cutout(orig, 40);
+  for (const st of [22, 10]) {
+    if (out.removed > 0.04 && out.removed < 0.9) break;
+    out = Imaging.cutout(orig, st);
+  }
+  return out.removed > 0.04 && out.removed < 0.9 ? { out, cut: true } : { out: orig, cut: false };
+}
+function openBatch(files, preset = {}) {
+  const max = 20;
+  const list = files.filter(fl => /^image\//.test(fl.type) || /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(fl.name)).slice(0, max);
+  if (!list.length) return toast('Those files aren’t photos.');
+  const cat0 = CAT[preset.cat] ? preset.cat : 'top';
+  const rows = list.map((file, i) => ({ i, file, id: uid('i'), cat: cat0, sub: preset.sub || '', color: '#9b9ba0', out: null, cut: false, ready: false, gone: false }));
+  let busy = false, saved = false;
+  const catOpts = sel => CATS.map(c => `<option value="${c.k}"${c.k === sel ? ' selected' : ''}>${c.label}</option>`).join('');
+  const subOpts = r => [{ k: '', l: 'Sub-section' }, ...subsFor(r.cat)].map(s => `<option value="${esc(s.k)}"${s.k === r.sub ? ' selected' : ''}>${esc(s.l)}</option>`).join('');
+  const d = sheet(`${head(`Add ${plural(list.length, 'piece')}`)}
+    <p class="lead" id="bstat" aria-live="polite">Cutting out your photos…</p>
+    ${files.length > max ? `<p class="hint">Only the first ${max} photos are here. Add the rest in another batch.</p>` : ''}
+    <label class="fld ball"><span>Put them all in</span><select id="ball">${catOpts(cat0)}</select></label>
+    <div class="batch">${rows.map(r => `<div class="brow" data-i="${r.i}">
+      <div class="pv bpv"><span class="wait" aria-hidden="true"></span></div>
+      <div class="bfields">
+        <input type="text" class="bname" maxlength="60" autocomplete="off" aria-label="Name for photo ${r.i + 1}, optional">
+        <div class="pair">
+          <select class="bcat" aria-label="Section for photo ${r.i + 1}">${catOpts(r.cat)}</select>
+          <select class="bsub" aria-label="Sub-section for photo ${r.i + 1}">${subOpts(r)}</select>
+        </div>
+        <button type="button" class="linkbtn" data-skip>Leave this one out</button>
+      </div></div>`).join('')}</div>
+    <div class="formbar"><button type="button" class="btn coral wide" id="badd" disabled>Add all</button></div>`,
+  null, () => (saved || !rows.some(r => !r.gone) ? true : discard('these photos')));
+  const live = () => rows.filter(r => !r.gone);
+  const rowEl = r => $(`.brow[data-i="${r.i}"]`, d);
+  const hint = r => { $('.bname', rowEl(r)).placeholder = autoName(r); };
+  const status = () => {
+    const n = live().length;
+    $('#badd').textContent = n ? `Add ${plural(n, 'piece')}` : 'Nothing to add';
+    $('#badd').disabled = busy || !n || live().some(r => !r.ready);
+  };
+  rows.forEach(hint);
+  d.addEventListener('change', e => {
+    const t = e.target, el = t.closest('.brow'), r = el && rows[+el.dataset.i];
+    if (t.id === 'ball') { for (const x of rows) { x.cat = t.value; x.sub = ''; const re = rowEl(x); $('.bcat', re).value = x.cat; html($('.bsub', re), subOpts(x)); hint(x); } }
+    if (r && t.classList.contains('bcat')) { r.cat = t.value; r.sub = ''; html($('.bsub', el), subOpts(r)); hint(r); }
+    if (r && t.classList.contains('bsub')) { r.sub = t.value; hint(r); }
   });
+  d.addEventListener('click', e => {
+    const sk = e.target.closest('[data-skip]');
+    if (sk) { const el = sk.closest('.brow'); rows[+el.dataset.i].gone = true; el.hidden = true; status(); }
+    if (e.target.closest('#badd')) addAll();
+  });
+  (async () => {
+    let n = 0;
+    for (const r of rows) {
+      $('#bstat').textContent = `Cutting out photo ${++n} of ${rows.length}…`;
+      await new Promise(res => setTimeout(res, 30));
+      if (!d.open) return;
+      const pv = $('.bpv', rowEl(r));
+      try {
+        const img = await Imaging.load(r.file);
+        const c = autoCut(Imaging.toCanvas(img));
+        r.out = c.out; r.cut = c.cut;
+        r.color = Imaging.mainColour(r.out, r.cut) || r.color;
+        pv.textContent = ''; pv.classList.toggle('checker', r.cut); pv.append(r.out);
+        r.ready = true; hint(r);
+      } catch (err) {
+        r.gone = true; pv.textContent = '';
+        $('[data-skip]', rowEl(r)).replaceWith(Object.assign(document.createElement('p'), { className: 'hint', textContent: 'This photo couldn’t be opened, so it’s left out.' }));
+      }
+      status();
+    }
+    $('#bstat').textContent = 'Check each section, then add them. Names are optional.';
+  })();
+  async function addAll() {
+    const todo = live();
+    if (!todo.length || busy) return;
+    busy = true; status();
+    const btn = $('#badd');
+    let n = 0;
+    try {
+      for (const r of todo) {
+        btn.textContent = `Adding ${++n} of ${todo.length}…`;
+        const ref = await store.putImage(await Imaging.encode(r.out, r.cut));
+        const name = $('.bname', rowEl(r)).value.trim();
+        save('items', Object.assign(baseItem(), { id: r.id, name: name || autoName(r), cat: r.cat, sub: r.sub, color: r.color, img: ref, cut: r.cut, created: Date.now() + n }));
+        r.gone = true; rowEl(r).hidden = true;
+      }
+    } catch (err) {
+      console.error(err);
+      busy = false; status();
+      toast(err && err.message ? err.message : 'Couldn’t save every photo. The rest are still here, so try again.');
+      render();
+      return;
+    }
+    saved = true;
+    d.close();
+    const cats = [...new Set(todo.map(r => r.cat))];
+    toast(`Added ${plural(todo.length, 'piece')}`);
+    showInCloset(cats.length === 1 ? cats[0] : 'all', todo.map(r => r.id));
+  }
 }
 
 /* ================= mix ================= */
@@ -687,7 +910,10 @@ function renderMix() {
   else if (mix.planFor) { ctx.hidden = false; ctx.innerHTML = `Mixing an outfit for <b>${esc(fmtDay(mix.planFor, { weekday: 'long', month: 'short', day: 'numeric' }))}</b><button type="button" data-ctx="stop">Cancel</button>`; }
   else ctx.hidden = true;
 
-  html($('#row-chips'), ROWS.map(r => chip('data-row', r.k, r.label, null, !!mix.on[r.k])).join(''));
+  html($('#row-chips'), '<span class="chiplab" aria-hidden="true">Show</span>' + ROWS.map(r => chip('data-row', r.k, r.label, null, !!mix.on[r.k])).join(''));
+  const tip = $('#mix-tip');
+  tip.hidden = !!ls.get('mixTip', false) || !S.items.size;
+  if (!tip.hidden) tip.innerHTML = `<span>Swipe a row to change it, or tap a piece at the side. Tap ${I.unlock} to keep a piece while you shuffle the rest.</span><button type="button" class="btn plum sm" data-tipok>Got it</button>`;
 
   for (const r of ROWS) {
     const ids = rowItems(r).map(i => i.id);
@@ -704,6 +930,7 @@ function renderMix() {
   }
   $('#shuffle').disabled = $('#save-mix').disabled = false;
   html(stage, ROWS.filter(r => mix.on[r.k]).map(rowHTML).join(''));
+  for (const row of $$('.mrow', stage)) nameRow(row);
   for (const tr of $$('.track', stage)) {
     tr.addEventListener('scroll', () => { clearTimeout(tr._t); tr._t = setTimeout(() => settle(tr), 90); }, { passive: true });
   }
@@ -721,7 +948,7 @@ function rowHTML(r) {
   let slides = (r.none ? [slide(null)] : []).concat(items.map(slide));
   if (!items.length) slides.push(`<div class="slide" data-id="__add"><button type="button" class="addrow" data-add="${r.cats[0]}">${I.plus} Add ${esc(catOf(r.cats[0]).one)}</button></div>`);
   return `<section class="mrow${locked ? ' locked' : ''}${collapsed ? ' collapsed' : ''}" data-row="${r.k}" style="--w:${r.w}">
-    <span class="rlabel">${r.label}</span>
+    <span class="rlabel">${r.label}<small></small></span>
     <span class="dressnote">Your dress covers this</span>
     <button type="button" class="lockb" data-lock="${r.k}" aria-pressed="${locked}" aria-label="${locked ? 'Unlock' : 'Lock'} ${r.label.toLowerCase()}">${locked ? I.lock : I.unlock}</button>
     <button type="button" class="navb prev" data-step="-1" aria-label="Previous ${r.label.toLowerCase()}">${I.left}</button>
@@ -745,7 +972,15 @@ function slideIndex(row) {
   const i = slides.findIndex(s => (s.dataset.id && s.dataset.id !== '__add' ? s.dataset.id : null) === (mix.sel[k] ?? null));
   return Math.max(0, i);
 }
+// Under each row's label, the name of the piece in the middle.
+function nameRow(row) {
+  const s = $('.rlabel small', row);
+  if (!s) return;
+  const id = mix.sel[row.dataset.row];
+  s.textContent = id ? S.items.get(id)?.name || '' : 'None';
+}
 function scrollToSel(row, smooth) {
+  nameRow(row);
   const tr = $('.track', row);
   if (!tr || !tr._sw) return;
   const i = slideIndex(row);
@@ -762,7 +997,7 @@ function settle(tr) {
   slides.forEach((s, j) => s.classList.toggle('on', j === i));
   const id = slides[i]?.dataset.id;
   const val = id && id !== '__add' ? id : null;
-  if (mix.sel[k] !== val) { mix.sel[k] = val; if (k === 'top') syncDress(); updatePreview(); }
+  if (mix.sel[k] !== val) { mix.sel[k] = val; nameRow(row); if (k === 'top') syncDress(); updatePreview(); }
 }
 function syncDress() {
   const row = $('#stage .mrow[data-row=bottom]');
@@ -846,6 +1081,14 @@ function openSaveMix() {
   const parts = currentParts();
   if (!Object.keys(parts).length) return toast('Pick at least one piece first.');
   const ed = mix.editing && S.outfits.get(mix.editing);
+  const dup = !ed && [...S.outfits.values()].find(o => stable(o.parts) === stable(parts));
+  if (dup && mix.planFor) {
+    const k = mix.planFor;
+    mix.planFor = null;
+    undoable(`Planned ${dup.name} for ${fmtDay(k)}`, () => save('plan', { id: k, outfitId: dup.id, worn: false }));
+    return;
+  }
+  if (dup) return toast(`You already saved this look as “${dup.name}”`, 'Open it', () => openOutfit(dup.id));
   const d = sheet(`${head(ed ? 'Update outfit' : 'Save this outfit')}
     <div class="detail two">
       <div>${collage(parts)}</div>
@@ -911,7 +1154,7 @@ function openOutfit(id) {
         <div class="fld" style="margin-top:14px"><span>Plan it for</span>
           <div class="newsub"><input type="date" id="odate" aria-label="Date to plan this outfit"><button type="button" class="btn soft sm" data-a="plan">${I.cal} Plan</button></div></div>
         <div class="acts">
-          <button type="button" class="btn coral" data-a="wear">${I.check} Wore it today</button>
+          ${wornOn(id, today()) ? `<button type="button" class="btn coral" disabled>${I.check} Worn today</button>` : `<button type="button" class="btn coral" data-a="wear">${I.check} Wore it today</button>`}
           <button type="button" class="btn soft" data-a="edit">${I.mix} Edit in Mix</button>
           <button type="button" class="btn soft" data-a="fav">${favBtn(o.fav)}</button>
           <button type="button" class="btn ghost danger" data-a="del">${I.trash} Delete</button>
@@ -937,9 +1180,11 @@ function openOutfit(id) {
     }
   });
 }
+const wornOn = (id, date) => { const p = S.plan.get(date); return !!(p && p.worn && p.outfitId === id); };
 function wearOutfit(id, date = today()) {
   const o = S.outfits.get(id);
   if (!o) return;
+  if (wornOn(id, date)) return toast(`${o.name} is already logged for ${date === today() ? 'today' : fmtDay(date)}`);
   undoable(`Logged ${o.name} for ${date === today() ? 'today' : fmtDay(date)}`, () => {
     const n = clone(o); n.wears = (n.wears || 0) + 1; n.lastWorn = later(n.lastWorn, date); save('outfits', n);
     for (const pid of new Set(Object.values(o.parts || {}))) {
@@ -1237,9 +1482,10 @@ function openSettings() {
       : ['Not being saved', 'This browser is blocking storage, so export a backup before you close the page.'];
   const hasSample = [...S.items.values()].some(i => i.sample);
   const starterLeft = pendingStarter().length;
-  const d = sheet(`${head('Settings')}
+  const d = sheet(`${head('Settings &amp; backup')}
     <div class="storebox"><b>${where[0]}</b><span class="small">${where[1]}</span></div>
     <div class="list">
+      <button type="button" class="btn soft" data-a="help">${I.spark} How it works</button>
       <button type="button" class="btn soft" data-a="export">${I.down} Export a backup</button>
       <label class="btn soft">${I.up} Import a backup<input type="file" class="vh" accept=".json,application/json" id="imp"></label>
       ${starterLeft ? `<button type="button" class="btn soft" data-a="starter">${I.plus} Add the ${plural(starterLeft, 'pair')} of shoes you sent</button>` : ''}
@@ -1253,11 +1499,26 @@ function openSettings() {
     if (!b) return;
     const a = b.dataset.a;
     if (a === 'export') exportBackup(b);
+    if (a === 'help') { d.close(); openHelp(); }
     if (a === 'starter') { d.close(); ls.set('starterHidden', false); addStarter(); }
     if (a === 'sample') { d.close(); addSamples(); }
     if (a === 'rmsample') { d.close(); removeSamples(); }
     if (a === 'wipe') { d.close(); wipeAll(); }
   });
+}
+
+function openHelp() {
+  const steps = [
+    [I.camera, 'Add your clothes', 'Photograph each piece on a plain background, like a bed sheet, floor or wall, and the background comes off by itself. Pick several photos at once to add a batch. No photo? We’ll draw it in its color.'],
+    [I.plus, 'Sort them', 'Every piece goes in a section, like Shoes, and a sub-section, like Knee-high boots. Make your own sub-sections with “New”. Search by color, brand or season.'],
+    [I.mix, 'Mix outfits', 'Swipe each row on the blue mat. Tap the lock to keep a piece, then Shuffle the rest for ideas. Turn rows like Bag or Extra on and off above the mat. Save the looks you like.'],
+    [I.cal, 'Plan and log', 'Put outfits on days in Plan. Tap “I wore it” on the closet page, and Insights shows what you wear most and what’s waiting.'],
+    [I.down, 'Keep it safe', store.kind === 'cloud' ? 'Your closet is saved to your Claude account, so it’s on your phone and laptop. Export a backup any time from Settings.' : 'Your closet is saved in this browser. Export a backup from Settings to keep it safe or move it.'],
+  ];
+  const d = sheet(`${head('How it works')}
+    <ol class="steps">${steps.map(([ic, t, p]) => `<li><span>${ic}</span><div><h4>${t}</h4><p>${p}</p></div></li>`).join('')}</ol>
+    <div class="acts"><button type="button" class="btn coral" data-close>Got it</button></div>`);
+  return d;
 }
 
 /* ================= wiring ================= */
@@ -1276,13 +1537,25 @@ function wire() {
     if (it) { openItem(it.dataset.item); return; }
     const add = t.closest('[data-add]');
     if (add) { openItemForm(null, { cat: add.dataset.add, sub: add.dataset.sub || '' }); return; }
+    const td = t.closest('[data-today]')?.dataset.today;
+    if (td) {
+      const k = today(), p = S.plan.get(k);
+      if (td === 'wear' && p) wearOutfit(p.outfitId, k);
+      else if (td === 'mix') { mix.planFor = k; mix.editing = null; go('mix'); }
+      else openDay(k);
+      return;
+    }
     const act = t.closest('[data-act]')?.dataset.act;
     if (act === 'starter-add') addStarter(t.closest('button'));
     if (act === 'starter-hide') { ls.set('starterHidden', true); renderCloset(); toast('You can add them later from Settings'); }
     if (act === 'sample') addSamples();
+    if (act === 'help') openHelp();
   });
   $('#add-btn').addEventListener('click', () => openItemForm(null, { cat: cl.cat !== 'all' ? cl.cat : 'top', sub: cl.cat !== 'all' && cl.sub !== 'all' && cl.sub !== '-' ? cl.sub : '' }));
-  $('#q').addEventListener('input', e => { cl.q = e.target.value.trim().toLowerCase(); renderCloset(); });
+  const setQ = v => { $('#q').value = v; cl.q = v.trim().toLowerCase(); $('#qx').hidden = !v; renderCloset(); };
+  $('#q').addEventListener('input', e => setQ(e.target.value));
+  $('#q').addEventListener('keydown', e => { if (e.key === 'Escape' && e.target.value) { e.preventDefault(); setQ(''); } });
+  $('#qx').addEventListener('click', () => { setQ(''); $('#q').focus(); });
   $('#sort').value = cl.sort;
   $('#sort').addEventListener('change', e => { cl.sort = e.target.value; ls.set('sort', cl.sort); renderCloset(); });
 
@@ -1296,6 +1569,7 @@ function wire() {
       mix.on = on; ls.set('rows', on); renderMix(); return;
     }
     if (t.closest('[data-ctx]')) { mix.editing = null; mix.planFor = null; renderMix(); return; }
+    if (t.closest('[data-tipok]')) { ls.set('mixTip', true); $('#mix-tip').hidden = true; return; }
     const add = t.closest('[data-add]');
     if (add) { openItemForm(null, { cat: add.dataset.add }); return; }
     const row = t.closest('.mrow');
@@ -1326,6 +1600,7 @@ function wire() {
   });
   $('#shuffle').addEventListener('click', e => {
     const b = e.currentTarget;
+    if (ROWS.filter(r => mix.on[r.k]).every(r => mix.lock[r.k])) return toast('Every row is locked. Unlock one to shuffle it.');
     b.classList.remove('spin'); void b.offsetWidth; b.classList.add('spin');
     shuffle(true);
   });

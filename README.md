@@ -6,11 +6,15 @@ A phone-friendly wardrobe organizer. Photograph your clothes, sort them into sec
 
 - **Closet**: seven sections (Tops, Bottoms, Dresses, Outerwear, Shoes, Bags, Accessories), each with its own sub-sections, such as Shoes › Sneakers, Ankle boots, Knee-high boots, Snow boots, Heels, Flats & loafers and Sandals. You can add your own sub-sections from the add form. Search by name, color, brand or season, and sort by newest, most or least worn, color, or A to Z.
 - **Photos**: pick or take a photo and the plain background is removed on the device, then the photo is trimmed to the piece and its main color is picked for you. Pieces without a photo are drawn in the color and pattern you choose.
-- **Mix**: one swipeable row per layer (layer, top or dress, bottom, shoes, plus bag and extra if you turn them on). Lock a row to keep it while **Shuffle** changes the rest. Shuffle prefers combinations whose colors and seasons go together, and picking a dress folds the bottom row away.
+- **Adding fast**: pick several photos at once to add a batch, with one section for all or one each. The add form keeps the basics up front (photo, section, sub-section, color) and folds pattern, seasons, brand, price and notes under **More details**. Names are optional: a blank name becomes something like "Navy jeans". **Add & next** saves and opens a fresh form in the same sub-section.
+- **Today**: the closet opens with today's outfit, so you can log it with **I wore it**, pick one, or mix one in a tap. Logging the same piece or outfit twice in a day is blocked.
+- **Mix**: one swipeable row per layer (layer, top or dress, bottom, shoes, plus bag and extra if you turn them on). Each row shows the name of the piece in the middle. Lock a row to keep it while **Shuffle** changes the rest. A one-time tip explains swiping and locking, and saving a look you already have points you to the existing outfit. Shuffle prefers combinations whose colors and seasons go together, and picking a dress folds the bottom row away.
 - **Outfits**: saved looks shown as flat-lays, filtered by occasion or favorites. Log "Wore it today", plan a look for a date, or reopen it in Mix to edit.
 - **Plan**: the next seven days (or any week), with a quick "Surprise me" that favors outfits you haven't worn lately.
 - **Insights**: counts by section, a strip of your wardrobe's colors, most-worn pieces, pieces waiting to be worn, and cost per wear when you enter prices.
 - **Backup**: export everything, photos included, to a `.json` file and import it again on any device.
+- **Safety nets**: most actions show an **Undo**. Closing a form with unsaved changes asks first, and destructive confirmations use a red button. On phones, pull a sheet down by its header to close it.
+- **Help**: **Settings › How it works** walks through the app in five short steps.
 
 ## Where your data lives
 
