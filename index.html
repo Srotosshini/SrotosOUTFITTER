@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Srotos Outfitter</title>
-<meta name="claude:search" content="A phone-friendly wardrobe organizer: photograph your clothes, sort them into sections and sub-sections, and swipe through tops, bottoms, layers and shoes to mix outfits, or see an outfit on a body figure drawn from your own measurements and save it as a picture. Keep a wishlist of pieces to try on before buying, and filter the closet by color, season or what you haven’t worn lately. Add a batch of photos at once, save looks, log today’s outfit in one tap, plan the week and see which pieces you wear most. Looks like a fashion-magazine scrapbook in shades of blue: baby-blue paper, navy ink, an elegant serif with italic labels (other font styles in Settings), ransom-note lettering, taped polaroid cards, clothes as white-edged stickers and a cobalt cutting mat for mixing.">
+<meta name="claude:search" content="A phone-friendly wardrobe organizer for someone who travels: every piece is either with you or at home, three big tabs at the top of the closet switch between With me, At home and Everything, a Pack screen lets you tap what’s in your suitcase, and Mix only shuffles what’s with you. Photograph your clothes, sort them into sections and sub-sections, and swipe through tops, bottoms, layers and shoes to mix outfits, or see an outfit on a body figure drawn from your own measurements and save it as a picture. Keep a wishlist of pieces to try on before buying, and filter the closet by color, season or what you haven’t worn lately. Add a batch of photos at once, save looks, log today’s outfit in one tap, plan the week and see which pieces you wear most. Looks like a fashion-magazine scrapbook in shades of blue: baby-blue paper, navy ink, an elegant serif with italic labels (other font styles in Settings), ransom-note lettering, taped polaroid cards, clothes as white-edged stickers and a cobalt cutting mat for mixing.">
 <meta name="description" content="Organize your wardrobe, mix outfits by swiping, plan the week.">
 <meta name="theme-color" content="#cfe3ff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0b1640" media="(prefers-color-scheme: dark)">
@@ -45,8 +45,12 @@
   <section class="view" id="v-closet" hidden>
     <div class="vhead">
       <h2>Your closet</h2>
-      <p class="count" id="closet-count"></p>
+      <div class="vright">
+        <p class="count" id="closet-count"></p>
+        <button type="button" class="btn soft sm" id="pack-btn" hidden><svg viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M9 8V5h6v3M9 12v4M15 12v4"/></svg>Pack</button>
+      </div>
     </div>
+    <div class="places" id="places" role="group" aria-label="Where your clothes are" hidden></div>
     <div class="tools">
       <label class="search">
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>

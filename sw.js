@@ -1,6 +1,6 @@
 /* Offline support when the site is installed from a normal web host (e.g. GitHub Pages).
    Network first so updates show up right away; the cache is the fallback when offline. */
-const CACHE = 'outfitter-v2';
+const CACHE = 'outfitter-v3';
 const SHELL = ['./', 'index.html', 'styles.css', 'js/shapes.js', 'js/imaging.js', 'js/store.js', 'js/body.js', 'js/app.js',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
