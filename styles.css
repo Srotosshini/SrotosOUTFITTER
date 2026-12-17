@@ -264,7 +264,7 @@ img.ph.photo { filter: none; border-radius: 6px; }
 }
 .starter h3 { font: 400 30px/1.08 var(--display); }
 .starter p { margin: 0; }
-.starter .row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.starter .row { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 10px; }
 .starter .pic { background: #f7fbff; box-shadow: 2px 3px 0 rgba(15, 42, 138, .22); }
 .starter .pic:nth-child(odd) { transform: rotate(-3deg); }
 .starter .pic:nth-child(even) { transform: rotate(2.5deg); }

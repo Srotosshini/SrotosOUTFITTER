@@ -357,15 +357,29 @@ const countBy = (list, f) => list.reduce((m, x) => { const k = f(x); m[k] = (m[k
 const chip = (attr, val, label, n, on) => `<button type="button" class="chip" ${attr}="${esc(val)}" aria-pressed="${on}">${label}${n != null ? ` <small>${n}</small>` : ''}</button>`;
 
 function pendingStarter() { return starter ? starter.items.filter(s => !S.items.has(s.id)) : []; }
+// Pieces hidden with "Not now" are remembered one by one, so anything sent later still shows up.
+function starterHidden() {
+  let ids = ls.get('starterHiddenIds', null);
+  if (!ids) { // older versions hid the whole card at once, back when it only held the four pairs of shoes
+    ids = ls.get('starterHidden', false) ? ['my-hoka', 'my-moonboot', 'my-cream-boot', 'my-black-boots'] : [];
+    ls.set('starterHiddenIds', ids);
+  }
+  return new Set(ids);
+}
+const shownStarter = () => { const h = starterHidden(); return pendingStarter().filter(s => !h.has(s.id)); };
+// "pair" when every piece is a pair of shoes, "piece" otherwise
+const starterWord = list => list.every(s => s.cat === 'shoes') ? ['pair', 'pairs'] : ['piece', 'pieces'];
 function starterHTML() {
-  const p = pendingStarter();
-  if (!p.length || ls.get('starterHidden', false)) return '';
-  const words = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
+  const p = shownStarter();
+  if (!p.length) return '';
+  const words = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+  const [w, ws] = starterWord(p);
+  const title = p.length === 1 ? `Your new ${w} is ready` : `Your ${words[p.length] || p.length} new ${ws} are ready`;
   return `<section class="starter">
-    <div><h3>Your ${words[p.length] || p.length} ${p.length === 1 ? 'pair is' : 'pairs are'} ready</h3>
+    <div><h3>${title}</h3>
     <p>Cut out from the photos you sent: ${esc(p.map(s => s.name).join(', '))}.</p></div>
-    <div class="row">${p.map(s => `<span class="pic"><img class="ph cut" data-ref="u:mine/${esc(s.file)}" alt="${esc(s.name)}"></span>`).join('')}</div>
-    <div class="acts"><button type="button" class="btn coral" data-act="starter-add">Add them to my closet</button><button type="button" class="btn ghost" data-act="starter-hide">Not now</button></div>
+    <div class="row" style="--n:${p.length > 4 ? 5 : 4}">${p.map(s => `<span class="pic"><img class="ph cut" data-ref="u:mine/${esc(s.file)}" alt="${esc(s.name)}"></span>`).join('')}</div>
+    <div class="acts"><button type="button" class="btn coral" data-act="starter-add">${p.length === 1 ? 'Add it to my closet' : 'Add them to my closet'}</button><button type="button" class="btn ghost" data-act="starter-hide">Not now</button></div>
   </section>`;
 }
 
@@ -1307,9 +1321,11 @@ async function loadStarter() {
     return j && Array.isArray(j.items) ? j : null;
   } catch (e) { return null; }
 }
-async function addStarter(btn) {
+// From the closet card: the pieces it shows. From Settings (all = true): everything not added yet.
+async function addStarter(btn, all = false) {
   if (!(await ready())) return;
-  const list = pendingStarter();
+  const list = all ? pendingStarter() : shownStarter();
+  if (!list.length) return;
   if (btn) { btn.disabled = true; btn.textContent = 'Adding…'; }
   let i = 0;
   for (const s of list) {
@@ -1319,9 +1335,10 @@ async function addStarter(btn) {
     }
     save('items', Object.assign(baseItem(), cleanItem(s), { id: s.id, img, cut: !!img, created: Date.now() + i++ }));
   }
-  cl.cat = 'shoes'; cl.sub = 'all';
-  render();
-  toast(`Added ${plural(list.length, 'pair')} to Shoes`);
+  const cats = [...new Set(list.map(s => s.cat))];
+  const [w, ws] = starterWord(list);
+  showInCloset(cats.length === 1 ? cats[0] : 'all', list.map(s => s.id));
+  toast(`Added ${plural(list.length, w, ws)}${cats.length === 1 ? ' to ' + catOf(cats[0]).label : ''}`);
 }
 
 function sampleData() {
@@ -1481,14 +1498,14 @@ function openSettings() {
       ? ['Saved in this browser', 'It stays on this device. Export a backup to move it or keep it safe.']
       : ['Not being saved', 'This browser is blocking storage, so export a backup before you close the page.'];
   const hasSample = [...S.items.values()].some(i => i.sample);
-  const starterLeft = pendingStarter().length;
+  const starterLeft = pendingStarter();
   const d = sheet(`${head('Settings &amp; backup')}
     <div class="storebox"><b>${where[0]}</b><span class="small">${where[1]}</span></div>
     <div class="list">
       <button type="button" class="btn soft" data-a="help">${I.spark} How it works</button>
       <button type="button" class="btn soft" data-a="export">${I.down} Export a backup</button>
       <label class="btn soft">${I.up} Import a backup<input type="file" class="vh" accept=".json,application/json" id="imp"></label>
-      ${starterLeft ? `<button type="button" class="btn soft" data-a="starter">${I.plus} Add the ${plural(starterLeft, 'pair')} of shoes you sent</button>` : ''}
+      ${starterLeft.length ? `<button type="button" class="btn soft" data-a="starter">${I.plus} Add the ${plural(starterLeft.length, ...starterWord(starterLeft))}${starterLeft.every(s => s.cat === 'shoes') ? ' of shoes' : ''} you sent</button>` : ''}
       ${hasSample ? `<button type="button" class="btn soft" data-a="rmsample">${I.trash} Remove the sample pieces</button>` : `<button type="button" class="btn soft" data-a="sample">${I.spark} Add a sample closet to play with</button>`}
       <button type="button" class="btn ghost danger" data-a="wipe">${I.trash} Delete everything</button>
     </div>
@@ -1500,7 +1517,7 @@ function openSettings() {
     const a = b.dataset.a;
     if (a === 'export') exportBackup(b);
     if (a === 'help') { d.close(); openHelp(); }
-    if (a === 'starter') { d.close(); ls.set('starterHidden', false); addStarter(); }
+    if (a === 'starter') { d.close(); addStarter(null, true); }
     if (a === 'sample') { d.close(); addSamples(); }
     if (a === 'rmsample') { d.close(); removeSamples(); }
     if (a === 'wipe') { d.close(); wipeAll(); }
@@ -1547,7 +1564,7 @@ function wire() {
     }
     const act = t.closest('[data-act]')?.dataset.act;
     if (act === 'starter-add') addStarter(t.closest('button'));
-    if (act === 'starter-hide') { ls.set('starterHidden', true); renderCloset(); toast('You can add them later from Settings'); }
+    if (act === 'starter-hide') { ls.set('starterHiddenIds', [...starterHidden(), ...shownStarter().map(s => s.id)]); renderCloset(); toast('You can add them later from Settings'); }
     if (act === 'sample') addSamples();
     if (act === 'help') openHelp();
   });
