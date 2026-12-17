@@ -369,6 +369,13 @@ function starterHidden() {
 const shownStarter = () => { const h = starterHidden(); return pendingStarter().filter(s => !h.has(s.id)); };
 // "pair" when every piece is a pair of shoes, "piece" otherwise
 const starterWord = list => list.every(s => s.cat === 'shoes') ? ['pair', 'pairs'] : ['piece', 'pieces'];
+// A long list of names is hard to read, so many pieces are counted by section: "8 dresses, 4 pairs of shoes and 1 top".
+function starterSummary(list) {
+  const many = one => one === 'dress' ? 'dresses' : one === 'accessory' ? 'accessories' : one.startsWith('pair ') ? one.replace('pair ', 'pairs ') : one + 's';
+  const parts = Object.entries(countBy(list, s => s.cat)).sort((a, b) => b[1] - a[1])
+    .map(([k, n]) => plural(n, catOf(k).one, many(catOf(k).one)));
+  return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0];
+}
 function starterHTML() {
   const p = shownStarter();
   if (!p.length) return '';
@@ -377,7 +384,7 @@ function starterHTML() {
   const title = p.length === 1 ? `Your new ${w} is ready` : `Your ${words[p.length] || p.length} new ${ws} are ready`;
   return `<section class="starter">
     <div><h3>${title}</h3>
-    <p>Cut out from the photos you sent: ${esc(p.map(s => s.name).join(', '))}.</p></div>
+    <p>Cut out from the photos you sent: ${esc(p.length > 4 ? starterSummary(p) : p.map(s => s.name).join(', '))}.</p></div>
     <div class="row" style="--n:${p.length > 4 ? 5 : 4}">${p.map(s => `<span class="pic"><img class="ph cut" data-ref="u:mine/${esc(s.file)}" alt="${esc(s.name)}"></span>`).join('')}</div>
     <div class="acts"><button type="button" class="btn coral" data-act="starter-add">${p.length === 1 ? 'Add it to my closet' : 'Add them to my closet'}</button><button type="button" class="btn ghost" data-act="starter-hide">Not now</button></div>
   </section>`;
