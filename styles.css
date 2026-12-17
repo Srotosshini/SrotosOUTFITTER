@@ -550,7 +550,7 @@ body[data-view=mix] .toast { bottom: calc(var(--navh) + var(--safe-b) + 82px); }
 .today-open .plus { display: grid; place-items: center; aspect-ratio: 3 / 4; border: 2px dashed var(--edge); border-radius: 8px; }
 .today-tx { flex: 1; display: grid; gap: 1px; line-height: 1.25; }
 .today-tx small { font: var(--hand-st) var(--hand-w) calc(18px * var(--hand-s))/1.1 var(--hand); color: var(--mute); }
-.today-tx b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.today-tx b { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.2; }
 .today-tx span { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--mute); }
 .today-tx span svg { width: 16px; height: 16px; }
 .today .btn { flex: none; }
@@ -681,3 +681,21 @@ html[data-type="scrapbook"] {
 /* font style picker */
 .typepick { margin-bottom: 18px; }
 .typechip b { font-weight: 700; font-size: 18px; margin-right: 2px; }
+
+/* ================= wishlist & filters ================= */
+.filterb {
+  flex: none; position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 12px;
+  border: 2px solid var(--edge); border-radius: var(--wob); background: var(--card); color: var(--ink); font-weight: 700;
+}
+.filterb svg { width: 20px; height: 20px; }
+.filterb[aria-pressed=true] { background: var(--sky); color: var(--deep); }
+.filterb b { position: absolute; top: -8px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--pop); color: #fff; font-size: 12px; display: grid; place-items: center; }
+@media (max-width: 430px) { .filterb span { display: none; } .filterb { padding: 0 12px; } }
+.wishtag {
+  position: absolute; left: 6px; bottom: 6px; padding: 1px 8px; border-radius: 4px; background: var(--pop); color: #fff;
+  font: var(--hand-st) var(--hand-w) calc(15px * var(--hand-s))/1.3 var(--hand); transform: rotate(-3deg); box-shadow: 1.5px 1.5px 0 var(--hard);
+}
+.activef { margin: 0 0 12px; align-items: center; }
+.activef .chip { min-height: 38px; font-size: 14px; gap: 6px; background: var(--sky); color: var(--deep); }
+.activef .chip svg { width: 14px; height: 14px; }
+.chip .dot { width: 12px; height: 12px; }

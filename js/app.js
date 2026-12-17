@@ -43,6 +43,9 @@ const I = {
   mix: '<svg viewBox="0 0 24 24"><path d="M3 7h3c4 0 6 10 10 10h5M3 17h3c1.6 0 2.8-1.6 3.9-3.6M14.1 9.6C15.2 7.6 16.4 7 18 7h3M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>',
   cal: '<svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/></svg>',
   body: '<svg viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="2.2"/><path d="M8.5 9.5c1-1.4 6-1.4 7 0l1.5 6M8.5 9.5 7 15.5M10 9v12M14 9v12"/></svg>',
+  star: '<svg viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>',
+  filter: '<svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>',
+  bag: '<svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"/></svg>',
   img: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m4 18 5-5 4 4 3-3 4 4"/></svg>',
   spark: '<svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>',
   down: '<svg viewBox="0 0 24 24"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>',
@@ -310,7 +313,7 @@ function ask(title, text, ok, danger = false) {
   });
 }
 const card = it => `<button type="button" class="card" data-item="${esc(it.id)}">
-  <span class="pic">${pic(it)}${it.fav ? `<span class="fav">${I.heartFill}</span>` : ''}</span>
+  <span class="pic">${pic(it)}${it.fav ? `<span class="fav">${I.heartFill}</span>` : ''}${it.wish ? '<span class="wishtag">Wishlist</span>' : ''}</span>
   <span class="nm">${esc(it.name)}</span>
   <span class="sub"><i class="dot" style="--c:${safeHex(it.color)}"></i><span class="t">${esc(subLabel(it) || colorName(it.color))} · ${wornText(it)}</span></span>
 </button>`;
@@ -340,7 +343,13 @@ function render() {
 }
 
 /* ================= closet ================= */
-const cl = { cat: 'all', sub: 'all', q: '', sort: ls.get('sort', 'new'), fav: false };
+const cl = { cat: 'all', sub: 'all', q: '', sort: ls.get('sort', 'new'), fav: false, wish: false, f: { colors: [], seasons: [], unworn: false } };
+// Closet filters (color, season, not worn lately). Pieces with no seasons set count as all-season.
+const filtering = () => !!(cl.f.colors.length || cl.f.seasons.length || cl.f.unworn);
+const passes = (it, f = cl.f) => (!f.colors.length || f.colors.includes(colorName(it.color)))
+  && (!f.seasons.length || !(it.seasons || []).length || it.seasons.some(x => f.seasons.includes(x)))
+  && (!f.unworn || !it.lastWorn || daysSince(it.lastWorn) >= 30);
+const owned = () => [...S.items.values()].filter(i => !i.wish);
 function sorted(list) {
   const f = {
     new: (a, b) => (b.created || 0) - (a.created || 0),
@@ -412,19 +421,26 @@ function todayHTML() {
 }
 
 function renderCloset() {
-  const all = [...S.items.values()];
+  const everything = [...S.items.values()];
+  const all = everything.filter(i => !i.wish), wishes = everything.filter(i => i.wish);
   $('#closet-count').textContent = all.length ? plural(all.length, 'piece') : '';
   const counts = countBy(all, i => i.cat);
   const favN = all.filter(i => i.fav).length;
+  const plain = !cl.fav && !cl.wish;
   html($('#cat-chips'), [
-    chip('data-cat', 'all', 'All', all.length, cl.cat === 'all' && !cl.fav),
-    ...CATS.map(c => chip('data-cat', c.k, c.label, counts[c.k] || 0, cl.cat === c.k && !cl.fav)),
+    chip('data-cat', 'all', 'All', all.length, cl.cat === 'all' && plain),
+    ...CATS.map(c => chip('data-cat', c.k, c.label, counts[c.k] || 0, cl.cat === c.k && plain)),
     favN ? `<button type="button" class="chip" data-fav aria-pressed="${cl.fav}">${I.heart} Favorites <small>${favN}</small></button>` : '',
+    everything.length ? `<button type="button" class="chip" data-wish aria-pressed="${cl.wish}">${I.star} Wishlist <small>${wishes.length}</small></button>` : '',
   ].join(''));
+  const nf = cl.f.colors.length + cl.f.seasons.length + (cl.f.unworn ? 1 : 0);
+  const fb = $('#filter-btn');
+  fb.setAttribute('aria-pressed', !!nf);
+  fb.innerHTML = `${I.filter}<span>Filter</span>${nf ? `<b>${nf}</b>` : ''}`;
 
   const subBar = $('#sub-chips');
   const inCat = all.filter(i => i.cat === cl.cat);
-  if (cl.cat !== 'all' && !cl.fav && !cl.q) {
+  if (cl.cat !== 'all' && plain && !cl.q && !filtering()) {
     const sc = countBy(inCat, i => i.sub || '-');
     subBar.hidden = false;
     html(subBar, [chip('data-subchip', 'all', 'All ' + catOf(cl.cat).label.toLowerCase(), inCat.length, cl.sub === 'all'),
@@ -437,16 +453,27 @@ function renderCloset() {
   }
 
   const body = $('#closet-body');
-  if (!all.length) { html(body, starterHTML() + emptyCloset()); return; }
+  if (!everything.length) { html(body, starterHTML() + emptyCloset()); return; }
 
-  if (cl.q || cl.fav) {
-    let list = all;
+  if (cl.wish && !wishes.length) {
+    html(body, `<div class="empty"><h3>Nothing on your wishlist yet</h3><p>Add pieces you’re thinking of buying, a screenshot from a shop works, then try them on your figure in Mix before you decide.</p><div class="acts"><button type="button" class="btn coral" data-add="top" data-wishadd>${I.plus} Add a wishlist piece</button></div></div>`);
+    return;
+  }
+  if (cl.q || cl.fav || cl.wish || filtering() || !all.length) {
+    let list = cl.wish ? wishes : all;
     if (cl.fav) list = list.filter(i => i.fav);
-    if (cl.cat !== 'all' && !cl.fav) list = list.filter(i => i.cat === cl.cat);
+    if (cl.cat !== 'all' && plain) list = list.filter(i => i.cat === cl.cat);
     if (cl.q) list = list.filter(i => matches(i, cl.q));
-    html(body, list.length
-      ? `<p class="count" style="margin:0 0 10px">${plural(list.length, 'match', 'matches')}</p><div class="grid">${sorted(list).map(card).join('')}</div>`
-      : `<div class="empty"><h3>Nothing matches</h3><p>Try another word, like a color, brand or season.</p></div>`);
+    list = list.filter(i => passes(i));
+    const chips = filtering() ? `<div class="chips wrap activef">${[
+      ...cl.f.colors.map(c => `<button type="button" class="chip on" data-unf="colors:${esc(c)}"><i class="dot" style="--c:${COLORS.find(x => x[0] === c)?.[1] || '#999'}"></i>${esc(c)} ${I.x}</button>`),
+      ...cl.f.seasons.map(x => `<button type="button" class="chip on" data-unf="seasons:${x}">${esc(SEASONS.find(z => z[0] === x)?.[1] || x)} ${I.x}</button>`),
+      ...(cl.f.unworn ? [`<button type="button" class="chip on" data-unf="unworn:1">Not worn in a month ${I.x}</button>`] : []),
+      '<button type="button" class="linkbtn" data-unf="all">Clear filters</button>'].join('')}</div>` : '';
+    const lead = cl.wish ? `<p class="hint" style="margin:0 0 12px">Pieces you might buy. Tap one to try it on your figure, or tick it off once it’s yours.</p>` : '';
+    html(body, chips + lead + (list.length
+      ? `<p class="count" style="margin:0 0 10px">${plural(list.length, cl.q || filtering() ? 'match' : 'piece', cl.q || filtering() ? 'matches' : 'pieces')}</p><div class="grid">${sorted(list).map(card).join('')}${cl.wish ? `<button type="button" class="card ghost-card" data-add="top" data-wishadd><span class="pic"><span>${I.plus}Add to wishlist</span></span></button>` : ''}</div>`
+      : `<div class="empty"><h3>Nothing matches</h3><p>${filtering() ? 'Try fewer filters.' : 'Try another word, like a color, brand or season.'}</p></div>`));
     return;
   }
 
@@ -481,6 +508,28 @@ function renderCloset() {
     + `<h3 class="subh">Add more</h3><div class="grid">${ghost(cl.cat)}</div>`);
 }
 
+function openFilters() {
+  const pool = cl.wish ? [...S.items.values()].filter(i => i.wish) : owned();
+  const f = clone(cl.f);
+  const used = countBy(pool, i => colorName(i.color));
+  const cols = COLORS.filter(c => used[c[0]] || f.colors.includes(c[0]));
+  const d = sheet(`${head('Filter')}
+    <fieldset class="fld"><legend>Color</legend><div class="chips wrap">${cols.map(([n, hx]) => `<label class="chip"><input type="checkbox" name="fc" value="${n}"${f.colors.includes(n) ? ' checked' : ''}><i class="dot" style="--c:${hx}"></i>${n} <small>${used[n] || 0}</small></label>`).join('') || '<p class="small">No colors yet.</p>'}</div></fieldset>
+    <fieldset class="fld" style="margin-top:14px"><legend>Season</legend><div class="chips wrap">${SEASONS.map(([k, l]) => `<label class="chip"><input type="checkbox" name="fs" value="${k}"${f.seasons.includes(k) ? ' checked' : ''}>${l}</label>`).join('')}</div></fieldset>
+    <fieldset class="fld" style="margin-top:14px"><legend>Wear</legend><div class="chips wrap"><label class="chip"><input type="checkbox" name="fu"${f.unworn ? ' checked' : ''}>Not worn in a month</label></div></fieldset>
+    <div class="formbar"><button type="button" class="btn coral" id="fapply">Show pieces</button><button type="button" class="btn ghost" id="fclear">Clear</button></div>`);
+  const read = () => ({ colors: $$('input[name=fc]:checked', d).map(i => i.value), seasons: $$('input[name=fs]:checked', d).map(i => i.value), unworn: !!$('input[name=fu]', d).checked });
+  const count = () => { const n = pool.filter(i => passes(i, read())).length; $('#fapply', d).textContent = n ? `Show ${plural(n, 'piece')}` : 'Nothing matches'; $('#fapply', d).disabled = !n; };
+  d.addEventListener('change', count);
+  count();
+  $('#fapply', d).addEventListener('click', () => { cl.f = read(); d.close(); $('#main').scrollTop = 0; renderCloset(); });
+  $('#fclear', d).addEventListener('click', () => { $$('input', d).forEach(i => { i.checked = false; }); count(); });
+}
+function boughtIt(id) {
+  const it = S.items.get(id);
+  if (!it) return;
+  undoable(`${it.name} moved to your closet`, () => { const n = clone(it); delete n.wish; n.created = Date.now(); save('items', n); });
+}
 function emptyCloset() {
   const rack = [{ cat: 'top', sub: 'knit', color: '#c3b0df' }, { cat: 'bottom', sub: 'skirt', color: '#c09564' }, { cat: 'shoes', sub: 'kneehigh', color: '#1d1d1f' }];
   return `<div class="empty">
@@ -516,8 +565,9 @@ function openItem(id) {
         </dl>
         ${it.notes ? `<p class="notes" style="margin-top:12px">${esc(it.notes)}</p>` : ''}
         <div class="acts">
-          <button type="button" class="btn coral" data-a="style">${I.mix} Style it</button>
-          ${it.lastWorn === today() ? `<button type="button" class="btn soft" disabled>${I.check} Worn today</button>` : `<button type="button" class="btn soft" data-a="wear">${I.check} Wore it today</button>`}
+          ${it.wish ? `<button type="button" class="btn coral" data-a="tryon">${I.body} Try it on</button>
+          <button type="button" class="btn soft" data-a="bought">${I.bag} I bought it</button>` : `<button type="button" class="btn coral" data-a="style">${I.mix} Style it</button>
+          ${it.lastWorn === today() ? `<button type="button" class="btn soft" disabled>${I.check} Worn today</button>` : `<button type="button" class="btn soft" data-a="wear">${I.check} Wore it today</button>`}`}
           <button type="button" class="btn soft" data-a="fav">${favBtn(it.fav)}</button>
           <button type="button" class="btn ghost" data-a="edit">${I.edit} Edit</button>
           <button type="button" class="btn ghost danger" data-a="del">${I.trash} Delete</button>
@@ -533,6 +583,8 @@ function openItem(id) {
     const cur = S.items.get(id);
     if (!cur) return d.close();
     if (a === 'style') { d.close(); styleWith(cur); }
+    if (a === 'tryon') { d.close(); mix.mode = 'me'; ls.set('mixMode', 'me'); styleWith(cur); }
+    if (a === 'bought') { d.close(); boughtIt(id); }
     if (a === 'wear') { d.close(); wearItem(id); }
     if (a === 'edit') { d.close(); openItemForm(cur); }
     if (a === 'del') { d.close(); deleteItem(id); }
@@ -574,7 +626,7 @@ function autoName(f) {
 }
 
 function openItemForm(existing, preset = {}) {
-  const f = existing ? clone(existing) : Object.assign(baseItem(), { cat: CAT[preset.cat] ? preset.cat : 'top', sub: preset.sub || '' });
+  const f = existing ? clone(existing) : Object.assign(baseItem(), { cat: CAT[preset.cat] ? preset.cat : 'top', sub: preset.sub || '' }, preset.wish ? { wish: true } : {});
   let photo = null, dropPhoto = false, colorTouched = !!existing, dirty = false;
   const canPhoto = store.photos;
   const extras = !!(existing && ((existing.seasons || []).length || existing.brand || existing.price != null || existing.notes || (existing.pattern && existing.pattern !== 'solid')));
@@ -593,6 +645,7 @@ function openItemForm(existing, preset = {}) {
       </div>
       <p class="hint" id="phint">${canPhoto ? `Shoot it on a plain background (bed sheet, floor, wall) and the background comes right off.${existing ? '' : ' Pick several photos to add a batch at once.'} No photo? We’ll draw it in your color.` : 'We’ll draw this piece in the color you pick.'}</p>
     </div>
+    <fieldset class="fld"><legend>Do you own it?</legend><div class="chips wrap" id="fown"><label class="chip"><input type="radio" name="fown" value="own"${f.wish ? '' : ' checked'}>${I.check} In my closet</label><label class="chip"><input type="radio" name="fown" value="wish"${f.wish ? ' checked' : ''}>${I.star} On my wishlist</label></div></fieldset>
     <fieldset class="fld"><legend>Section</legend><div class="chips wrap" id="fcat"></div></fieldset>
     <fieldset class="fld"><legend>Sub-section</legend><div class="chips wrap" id="fsub"></div>
       <div class="newsub" id="newsub" hidden><input type="text" id="newsubin" maxlength="30" placeholder="e.g. Platform boots" aria-label="New sub-section name" autocomplete="off"><button type="button" class="btn soft sm" id="newsubok">Add</button></div>
@@ -742,6 +795,7 @@ function openItemForm(existing, preset = {}) {
     f.notes = q('#fnotes').value.trim();
     f.fav = q('#ffav').checked;
     f.seasons = $$('input[name=fsea]:checked', d).map(i => i.value);
+    if (q('input[name=fown][value=wish]').checked) f.wish = true; else delete f.wish;
     let old = null;
     btn.disabled = true; btn.textContent = 'Saving…';
     try {
@@ -761,7 +815,7 @@ function openItemForm(existing, preset = {}) {
     d.close();
     if (next) {
       render();
-      openItemForm(null, { cat: f.cat, sub: f.sub });
+      openItemForm(null, { cat: f.cat, sub: f.sub, wish: !!f.wish });
       toast(`Added ${f.name}. Ready for the next one.`);
       return;
     }
@@ -776,12 +830,16 @@ function placed(f, existing) {
   }
   render();
   if (existing) return toast('Saved');
+  if (f.wish) {
+    if (view === 'closet' && cl.wish && flash(f.id)) return toast('Added to your wishlist');
+    return toast('Added to your wishlist', 'See it', () => { showInCloset('all', [f.id]); cl.wish = true; renderCloset(); setTimeout(() => flash(f.id), 80); });
+  }
   const where = catOf(f.cat).label + (subLabel(f) ? ' › ' + subLabel(f) : '');
   if (view === 'closet' && flash(f.id)) return toast(`Added to ${where}`);
   toast(`Added to ${where}`, 'See it', () => showInCloset(f.cat, [f.id]));
 }
 function showInCloset(cat, ids) {
-  Object.assign(cl, { cat, sub: 'all', q: '', fav: false });
+  Object.assign(cl, { cat, sub: 'all', q: '', fav: false, wish: false, f: { colors: [], seasons: [], unworn: false } });
   $('#q').value = '';
   go('closet');
   setTimeout(() => ids.forEach(flash), 80);
@@ -1006,7 +1064,8 @@ function nameRow(row) {
   const s = $('.rlabel small', row);
   if (!s) return;
   const id = mix.sel[row.dataset.row];
-  s.textContent = id ? S.items.get(id)?.name || '' : 'None';
+  const it = id && S.items.get(id);
+  s.textContent = it ? it.name + (it.wish ? ' · wishlist' : '') : id ? '' : 'None';
 }
 function scrollToSel(row, smooth) {
   nameRow(row);
@@ -1068,7 +1127,7 @@ function frowHTML(r) {
   const covered = r.k === 'bottom' && mix.on.top && isDress(mix.sel.top);
   const it = mix.sel[r.k] && S.items.get(mix.sel[r.k]);
   const n = rowItems(r).length, locked = !!mix.lock[r.k];
-  const name = covered ? 'Your dress covers this' : it ? it.name : n ? 'None' : `No ${catOf(r.cats[0]).label.toLowerCase()} yet`;
+  const name = covered ? 'Your dress covers this' : it ? it.name + (it.wish ? ' (wishlist)' : '') : n ? 'None' : `No ${catOf(r.cats[0]).label.toLowerCase()} yet`;
   return `<div class="frow${covered ? ' covered' : ''}${locked ? ' locked' : ''}" data-frow="${r.k}">
     <div class="fl"><span>${r.label}</span>${covered ? '' : `<button type="button" class="flock" data-flock aria-pressed="${locked}" aria-label="${locked ? 'Unlock' : 'Lock'} ${r.label.toLowerCase()}">${locked ? I.lock : I.unlock}</button>`}</div>
     ${covered ? `<p class="fn">${name}</p>` : `<div class="fp"><button type="button" class="fnav" data-fstep="-1" aria-label="Previous ${r.label.toLowerCase()}">${I.left}</button><span class="fn">${esc(name)}</span><button type="button" class="fnav" data-fstep="1" aria-label="Next ${r.label.toLowerCase()}">${I.right}</button></div>`}
@@ -1245,7 +1304,9 @@ function shuffle(animate = true) {
     const c = {};
     for (const r of rows) {
       if (mix.lock[r.k]) { c[r.k] = mix.sel[r.k] ?? null; continue; }
-      const items = rowItems(r);
+      let items = rowItems(r);
+      // a locked bottom stays visible: don't cover it with a dress
+      if (r.k === 'top' && mix.lock.bottom && mix.on.bottom && mix.sel.bottom) items = items.filter(i => i.cat !== 'dress');
       if (!items.length) { c[r.k] = null; continue; }
       if (r.none && Math.random() < (r.k === 'outer' ? 0.4 : 0.5)) { c[r.k] = null; continue; }
       c[r.k] = items[Math.floor(Math.random() * items.length)].id;
@@ -1474,7 +1535,7 @@ function openDay(k) {
 
 /* ================= insights ================= */
 function renderInsights() {
-  const items = [...S.items.values()];
+  const items = owned();
   const box = $('#ins');
   if (!items.length) { html(box, `<div class="empty"><h3>Nothing to count yet</h3><p>Once your closet has a few pieces, you’ll see what you own, your colors, and what you actually wear.</p><div class="acts"><a class="btn coral" href="#closet">Go to closet</a></div></div>`); return; }
   const outfits = [...S.outfits.values()];
@@ -1635,7 +1696,7 @@ function cleanItem(r) {
     seasons: Array.isArray(r.seasons) ? r.seasons.filter(s => SEASONS.some(x => x[0] === s)) : [],
     brand: str(r.brand, 40), price: num(r.price), notes: str(r.notes, 400), fav: !!r.fav,
     img: null, cut: !!r.cut, wears: Math.floor(num(r.wears) || 0), lastWorn: DATE_RE.test(r.lastWorn || '') ? r.lastWorn : null,
-    created: num(r.created) || Date.now(), ...(r.sample ? { sample: true } : {}),
+    created: num(r.created) || Date.now(), ...(r.sample ? { sample: true } : {}), ...(r.wish ? { wish: true } : {}),
   };
 }
 function cleanOutfit(r) {
@@ -1772,14 +1833,21 @@ function wire() {
   $('#v-closet').addEventListener('click', e => {
     const t = e.target;
     const c = t.closest('[data-cat]');
-    if (c) { cl.cat = c.dataset.cat; cl.sub = 'all'; cl.fav = false; renderCloset(); if (c.classList.contains('shelf-h')) $('#main').scrollTop = 0; return; }
-    if (t.closest('[data-fav]')) { cl.fav = !cl.fav; renderCloset(); return; }
+    if (c) { cl.cat = c.dataset.cat; cl.sub = 'all'; cl.fav = false; cl.wish = false; renderCloset(); if (c.classList.contains('shelf-h')) $('#main').scrollTop = 0; return; }
+    if (t.closest('[data-fav]')) { cl.fav = !cl.fav; cl.wish = false; renderCloset(); return; }
+    if (t.closest('[data-wish]')) { cl.wish = !cl.wish; cl.fav = false; $('#main').scrollTop = 0; renderCloset(); return; }
+    const uf = t.closest('[data-unf]')?.dataset.unf;
+    if (uf) {
+      if (uf === 'all') cl.f = { colors: [], seasons: [], unworn: false };
+      else { const [k, v] = uf.split(':'); if (k === 'unworn') cl.f.unworn = false; else cl.f[k] = cl.f[k].filter(x => x !== v); }
+      renderCloset(); return;
+    }
     const sc = t.closest('[data-subchip]');
     if (sc) { cl.sub = sc.dataset.subchip; renderCloset(); return; }
     const it = t.closest('[data-item]');
     if (it) { openItem(it.dataset.item); return; }
     const add = t.closest('[data-add]');
-    if (add) { openItemForm(null, { cat: add.dataset.add, sub: add.dataset.sub || '' }); return; }
+    if (add) { openItemForm(null, { cat: add.dataset.add, sub: add.dataset.sub || '', wish: add.hasAttribute('data-wishadd') || cl.wish }); return; }
     const td = t.closest('[data-today]')?.dataset.today;
     if (td) {
       const k = today(), p = S.plan.get(k);
@@ -1794,7 +1862,8 @@ function wire() {
     if (act === 'sample') addSamples();
     if (act === 'help') openHelp();
   });
-  $('#add-btn').addEventListener('click', () => openItemForm(null, { cat: cl.cat !== 'all' ? cl.cat : 'top', sub: cl.cat !== 'all' && cl.sub !== 'all' && cl.sub !== '-' ? cl.sub : '' }));
+  $('#add-btn').addEventListener('click', () => openItemForm(null, { cat: cl.cat !== 'all' ? cl.cat : 'top', sub: cl.cat !== 'all' && cl.sub !== 'all' && cl.sub !== '-' ? cl.sub : '', wish: view === 'closet' && cl.wish }));
+  $('#filter-btn').addEventListener('click', openFilters);
   const setQ = v => { $('#q').value = v; cl.q = v.trim().toLowerCase(); $('#qx').hidden = !v; renderCloset(); };
   $('#q').addEventListener('input', e => setQ(e.target.value));
   $('#q').addEventListener('keydown', e => { if (e.key === 'Escape' && e.target.value) { e.preventDefault(); setQ(''); } });
