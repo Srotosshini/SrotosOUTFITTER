@@ -29,6 +29,25 @@ A phone-friendly wardrobe organizer. Photograph your clothes, sort them into sec
 
 - On a normal web host, the closet is stored in the browser with IndexedDB, so it stays on that phone or computer. Use **Settings › Export a backup** to move it or keep it safe.
 - When the page runs as a Claude artifact, each person's closet is saved privately to their Claude account, so it is the same on phone and laptop.
+- On the password-locked copy (below), the closet is kept in the browser of each phone that opens it, like any normal web host.
+
+## Password-locked copy
+
+`docs/` holds a copy of the site for GitHub Pages that opens only with a password. Every file the app needs, including the private photos, starter list and measurements from `mine/`, is packed into `docs/vault.bin` and encrypted with AES-256-GCM, using a key made from the password with PBKDF2-SHA-256 (600,000 rounds, random salt). Nothing readable from `mine/` is ever written to `docs/`. `docs/index.html` asks for the password, decrypts the vault in the browser and starts the app from memory.
+
+- Capitals, spaces and hyphens don't matter when typing the password.
+- **Keep this phone unlocked** remembers the key on that phone. **Settings › Password-locked** has **Lock now** and **Lock & erase from this phone** (for a friend's phone). Opening the address with `?lock` at the end also locks it.
+- Each phone keeps its own closet: move pieces between phones with **Export a backup** and **Import a backup**. **Style me** and photo auto-fill need Claude, so they stay hidden here.
+
+To rebuild it after changing the app or `mine/` (the password is never stored in the repository):
+
+```bash
+OUTFITTER_PASSWORD='your four words' node tools/build-locked-site.mjs
+```
+
+Using a new password makes a new vault, but old vaults stay in the git history and still open with the old password.
+
+To serve it: **Settings › Pages › Deploy from a branch**, pick the branch and the `/docs` folder.
 
 ## Run it
 
@@ -54,5 +73,7 @@ To put it online for free with GitHub Pages: in the repository, open **Settings 
 | `js/imaging.js` | Background removal, trimming and color picking |
 | `js/store.js` | Saving: browser storage, or Claude account storage |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Install to home screen and offline use |
+| `tools/build-locked-site.mjs`, `tools/locked/gate.html` | Builds the password-locked copy in `docs/` |
+| `docs/` | The password-locked copy: unlock page and encrypted vault |
 
 Personal photos and measurements used to pre-fill a closet live in `mine/`, which is git-ignored so they never land in this public repository. Measurements entered in the app are saved with the rest of the closet (in your Claude account or this browser), never in the code.

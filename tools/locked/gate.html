@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Srotos Outfitter</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="A private closet. Ask for the password.">
+<meta name="theme-color" content="#cfe3ff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b1640" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Outfitter">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" data-gate href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..800;1,9..40,400..800&family=Instrument+Serif:ital@0;1&display=swap">
+<!-- The locked copy of Srotos Outfitter (build __BUILD__). Made by tools/build-locked-site.mjs. -->
+<style data-gate>
+:root {
+  --paper: #cfe3ff; --card: #f7fbff; --ink: #0f2a8a; --deep: #0f2a8a; --mute: #3b5394; --pop: #2457f5; --sky: #8ccfff; --p3: #d9dcff;
+  --hard: #0f2a8a; --shade: rgba(15, 42, 138, .2); --danger: #c8102e;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .05 0 0 0 0 .15 0 0 0 0 .5 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --font: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --serif: "Instrument Serif", "Times New Roman", serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0b1640; --card: #16285f; --ink: #dcebff; --mute: #a3b8e6; --pop: #3d6bff; --hard: rgba(0, 0, 0, .55); --shade: rgba(0, 0, 0, .45); --danger: #ff8f8f;
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .8 0 0 0 0 .9 0 0 0 0 1 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 24px 18px calc(24px + env(safe-area-inset-bottom, 0px));
+  background: var(--paper) var(--grain); color: var(--ink); font: 16px/1.5 var(--font); -webkit-tap-highlight-color: transparent;
+}
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--pop); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.gate { width: min(100%, 380px); display: grid; justify-items: center; gap: 26px; }
+.brand { margin: 0; display: flex; align-items: center; gap: 8px; transform: scale(1.3); transform-origin: center; }
+.rn { display: inline-flex; align-items: center; }
+.rn b { display: inline-grid; place-items: center; min-width: 1.02em; height: 1.22em; padding: 0 .08em; margin-right: -.03em; font: 400 22px/1 var(--serif); box-shadow: 1.5px 2px 0 var(--hard); }
+.rn b:nth-child(1) { background: var(--deep); color: var(--sky); transform: rotate(-7deg); }
+.rn b:nth-child(2) { background: #f7fbff; color: var(--deep); font: 800 24px/1 var(--font); transform: rotate(4deg) translateY(2px); }
+.rn b:nth-child(3) { background: var(--pop); color: #fff; font: italic 400 29px/1 var(--serif); transform: rotate(-3deg); }
+.rn b:nth-child(4) { background: var(--sky); color: var(--deep); font: italic 700 23px/1 Georgia, serif; transform: rotate(6deg) translateY(-2px); }
+.rn b:nth-child(5) { background: var(--p3); color: var(--deep); transform: rotate(-4deg) translateY(1px); }
+.rn b:nth-child(6) { background: #6f9bff; color: #fff; font: 800 22px/1 var(--font); transform: rotate(3deg); }
+.hand { font: italic 400 26px/1 var(--serif); transform: rotate(-4deg) translateY(3px); }
+.card {
+  position: relative; width: 100%; background: var(--card); border: 2px solid var(--ink); border-radius: 4px;
+  padding: 30px 22px 22px; box-shadow: 6px 6px 0 var(--hard); transform: rotate(-1deg);
+}
+.card::before { /* tape */
+  content: ""; position: absolute; top: -14px; left: 50%; width: 110px; height: 26px; margin-left: -55px;
+  background: rgba(140, 207, 255, .75); transform: rotate(3deg); box-shadow: 0 1px 0 rgba(15, 42, 138, .15);
+}
+.lock { position: absolute; top: -22px; right: -14px; width: 54px; height: 54px; transform: rotate(12deg); filter: drop-shadow(2px 2px 0 var(--hard)); }
+h1 { margin: 0 0 4px; font: 400 38px/1.02 var(--serif); letter-spacing: -.01em; }
+h1 i { color: var(--pop); }
+.lede { margin: 0 0 18px; color: var(--mute); font-size: 15px; }
+label.f { display: block; font: italic 400 21px/1.1 var(--serif); margin-bottom: 6px; }
+.pwrow { display: flex; gap: 8px; }
+.pwrow input {
+  flex: 1; min-width: 0; min-height: 50px; padding: 0 14px; border: 2px solid var(--ink); background: var(--paper);
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px; font-size: 17px; letter-spacing: .02em;
+}
+.pwrow input::placeholder { color: var(--mute); opacity: .8; }
+.peek { min-width: 64px; border: 2px dashed var(--ink); background: transparent; border-radius: 999px; font-size: 14px; font-weight: 700; }
+.keep { display: flex; align-items: center; gap: 10px; margin: 14px 0 18px; font-size: 15px; cursor: pointer; }
+.keep input { width: 22px; height: 22px; accent-color: var(--pop); margin: 0; flex: none; }
+.go {
+  width: 100%; min-height: 52px; border: 2px solid var(--ink); border-radius: 999px; background: var(--pop); color: #fff;
+  font-weight: 800; font-size: 17px; box-shadow: 4px 4px 0 var(--hard); cursor: pointer; transition: transform .08s, box-shadow .08s;
+}
+.go:not(:disabled):active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--hard); }
+.go:disabled { opacity: .6; cursor: default; }
+.msg { min-height: 1.5em; margin: 12px 0 0; font-weight: 700; font-size: 15px; text-align: center; }
+.msg.bad { color: var(--danger); }
+.foot { margin: 0; color: var(--mute); font: italic 400 18px/1.25 var(--serif); text-align: center; max-width: 30ch; }
+.opening { font: italic 400 24px/1.2 var(--serif); color: var(--mute); text-align: center; margin: 0; }
+.shake { animation: shake .4s; }
+@keyframes shake { 20%, 60% { transform: rotate(-1deg) translateX(-8px); } 40%, 80% { transform: rotate(-1deg) translateX(8px); } }
+@media (prefers-reduced-motion: reduce) { .shake { animation: none; } }
+</style>
+</head>
+<body>
+<main class="gate" id="gate">
+  <p class="brand"><span class="rn" aria-hidden="true"><b>S</b><b>r</b><b>o</b><b>t</b><b>o</b><b>s</b></span><span class="hand" aria-hidden="true">outfitter</span><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Srotos Outfitter</span></p>
+  <p class="opening" id="opening" hidden>Opening your closet…</p>
+  <form class="card" id="form" hidden>
+    <svg class="lock" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="20" width="34" height="24" rx="5" fill="#2457f5" stroke="#0f2a8a" stroke-width="2.5"/><path d="M15 20v-6a9 9 0 0 1 18 0v6" fill="none" stroke="#0f2a8a" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="31" r="3.4" fill="#cfe3ff"/><path d="M24 33v5" stroke="#cfe3ff" stroke-width="3" stroke-linecap="round"/></svg>
+    <h1>This closet is <i>private</i></h1>
+    <p class="lede">Type the password to step inside.</p>
+    <label class="f" for="pw">Password</label>
+    <div class="pwrow">
+      <input id="pw" name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="four little words" required>
+      <button type="button" class="peek" id="peek" aria-pressed="false">Show</button>
+    </div>
+    <label class="keep"><input type="checkbox" id="keep"> Keep this phone unlocked</label>
+    <button class="go" id="go" type="submit">Open the closet</button>
+    <p class="msg" id="msg" role="status" aria-live="polite"></p>
+  </form>
+  <p class="foot" id="foot" hidden>Photos and measurements are locked inside this page. Without the password they’re just noise.</p>
+</main>
+<script>
+'use strict';
+(() => {
+  const KEY = 'srotos-lock'; // the remembered key on a phone that chose "Keep this phone unlocked"
+  const $ = id => document.getElementById(id);
+  const gate = $('gate'), form = $('form'), pw = $('pw'), go = $('go'), msg = $('msg'), keep = $('keep');
+  const subtle = window.crypto && crypto.subtle;
+  // Must match tidy() in tools/build-locked-site.mjs: capitals, spaces and hyphens don't matter.
+  const tidy = s => s.normalize('NFC').trim().toLowerCase().replace(/[\s\-_.]+/g, '-');
+  const b64 = u8 => btoa(String.fromCharCode(...u8));
+  const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const hex = u8 => [...u8].map(b => b.toString(16).padStart(2, '0')).join('');
+  const recall = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } };
+  const forget = () => { try { localStorage.removeItem(KEY); } catch (e) { /* storage off */ } };
+
+  function showForm(text, bad) {
+    $('opening').hidden = true; form.hidden = false; $('foot').hidden = false;
+    go.disabled = false; go.textContent = 'Open the closet';
+    msg.textContent = text || ''; msg.className = 'msg' + (bad ? ' bad' : '');
+  }
+  function opening() { form.hidden = true; $('foot').hidden = true; $('opening').hidden = false; }
+
+  // ?lock in the address forgets this phone's key, so a link can lock it.
+  if (/[?&]lock\b/.test(location.search)) { forget(); history.replaceState(null, '', location.pathname + location.hash); }
+
+  let vault = null;
+  async function getVault() {
+    if (vault) return vault;
+    const r = await fetch('vault.bin', { cache: 'no-cache' });
+    if (!r.ok) throw new Error('vault ' + r.status);
+    const buf = new Uint8Array(await r.arrayBuffer());
+    if (new TextDecoder().decode(buf.slice(0, 4)) !== 'SRO1') throw new Error('not a vault');
+    const iterations = new DataView(buf.buffer).getUint32(4);
+    vault = { iterations, salt: buf.slice(8, 24), iv: buf.slice(24, 36), data: buf.slice(36) };
+    return vault;
+  }
+  async function derive(pass, v, extractable) {
+    const base = await subtle.importKey('raw', new TextEncoder().encode(tidy(pass)), 'PBKDF2', false, ['deriveKey']);
+    return subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: v.salt, iterations: v.iterations }, base, { name: 'AES-GCM', length: 256 }, extractable, ['decrypt']);
+  }
+  const open = (key, v) => subtle.decrypt({ name: 'AES-GCM', iv: v.iv }, key, v.data);
+
+  function unpack(buf) {
+    const u8 = new Uint8Array(buf);
+    const len = new DataView(buf).getUint32(0);
+    const head = JSON.parse(new TextDecoder().decode(u8.subarray(4, 4 + len)));
+    const files = new Map();
+    for (const f of head.files) files.set(f.p, { type: f.t, bytes: u8.subarray(4 + len + f.o, 4 + len + f.o + f.n) });
+    return files;
+  }
+
+  // Swap this page for the app: its head, its body, then its scripts in order.
+  function launch(files, remembered) {
+    const text = p => { const f = files.get(p); if (!f) throw new Error('missing ' + p); return new TextDecoder().decode(f.bytes); };
+    const urls = {};
+    for (const [p, f] of files) if (p.startsWith('mine/')) urls[p] = URL.createObjectURL(new Blob([f.bytes], { type: f.type }));
+    window.outfitterFiles = Object.freeze(urls);
+    window.outfitterLock = Object.freeze({
+      remembered,
+      lock() { forget(); location.reload(); },
+    });
+    const doc = new DOMParser().parseFromString(text('index.html'), 'text/html');
+    for (const el of document.head.querySelectorAll('[data-gate]')) el.remove();
+    for (const el of [...doc.head.children]) {
+      if (el.matches('title, meta[charset], meta[name=viewport], link[rel=manifest], link[rel=icon], link[rel=apple-touch-icon]')) continue;
+      if (el.matches('meta[name]') && document.head.querySelector(`meta[name="${el.getAttribute('name')}"]`)) continue;
+      if (el.matches('link[rel=stylesheet]') && el.getAttribute('href') === 'styles.css') {
+        const st = document.createElement('style'); st.textContent = text('styles.css'); document.head.append(st); continue;
+      }
+      document.head.append(document.importNode(el, true));
+    }
+    document.title = doc.title;
+    const scripts = [...doc.body.querySelectorAll('script[src]')].map(s => s.getAttribute('src'));
+    for (const s of doc.body.querySelectorAll('script')) s.remove();
+    const body = document.importNode(doc.body, true);
+    document.body.replaceWith(body);
+    for (const src of scripts) {
+      const s = document.createElement('script');
+      s.textContent = text(src) + '\n//# sourceURL=' + new URL(src, location.href).href;
+      document.body.append(s);
+    }
+  }
+
+  async function tryRemembered() {
+    const saved = recall();
+    if (!saved || !saved.k) return false;
+    try {
+      const v = await getVault();
+      if (saved.s !== hex(v.salt)) { forget(); return false; } // a new password since this phone was unlocked
+      const key = await subtle.importKey('raw', unb64(saved.k), 'AES-GCM', false, ['decrypt']);
+      launch(unpack(await open(key, v)), true);
+      return true;
+    } catch (e) { forget(); return false; }
+  }
+
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!pw.value.trim()) return;
+    go.disabled = true; go.textContent = 'Unlocking…'; msg.textContent = ''; msg.className = 'msg';
+    let v;
+    try { v = await getVault(); } catch (err) { showForm('Couldn’t load the closet. Check your connection and try again.', true); return; }
+    try {
+      const key = await derive(pw.value, v, keep.checked);
+      const plain = await open(key, v);
+      if (keep.checked) {
+        try { localStorage.setItem(KEY, JSON.stringify({ s: hex(v.salt), k: b64(new Uint8Array(await subtle.exportKey('raw', key)))})); } catch (err) { /* private mode: ask again next time */ }
+      }
+      pw.value = '';
+      launch(unpack(plain), keep.checked);
+    } catch (err) {
+      showForm('Not quite. Try again?', true);
+      form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake');
+      pw.select();
+    }
+  });
+  $('peek').addEventListener('click', e => {
+    const show = pw.type === 'password';
+    pw.type = show ? 'text' : 'password';
+    e.currentTarget.textContent = show ? 'Hide' : 'Show';
+    e.currentTarget.setAttribute('aria-pressed', String(show));
+  });
+
+  (async () => {
+    if (!subtle) { showForm('This page needs a secure (https) address to unlock.', true); go.disabled = true; return; }
+    if (recall()) { opening(); if (await tryRemembered()) return; }
+    showForm();
+    pw.focus({ preventScroll: true });
+  })();
+})();
+</script>
+</body>
+</html>

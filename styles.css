@@ -516,6 +516,10 @@ dialog.sheet::backdrop { background: var(--veil); }
 .storebox { background: var(--p1); color: var(--deep); border-radius: 4px; padding: 12px 14px; margin: 4px 0 18px; transform: rotate(-.6deg); box-shadow: 3px 3px 0 var(--shade); }
 .storebox b { display: block; font: var(--hand-st) var(--hand-w) calc(22px * var(--hand-s))/1.1 var(--hand); }
 .storebox .small { color: var(--deep); }
+.lockbox { background: var(--p2); transform: rotate(.5deg); }
+.lockbox b { display: flex; align-items: center; gap: 6px; }
+.lockbox .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.lockbox .acts .btn { flex: 1 1 auto; }
 .small { font-size: 13px; color: var(--mute); }
 
 /* ---------- toast & splash ---------- */

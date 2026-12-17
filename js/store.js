@@ -28,6 +28,7 @@ const Store = (() => {
     const urls = new Map();
     return {
       kind: 'local', photos: true,
+      close: () => db.close(),
       async load() {
         const out = {};
         for (const k of KINDS) out[k] = await req(os(k, 'readonly').getAll());

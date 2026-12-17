@@ -208,6 +208,8 @@ async function ready() {
 }
 
 /* ================= pictures ================= */
+// The password-locked copy of the site keeps its files encrypted and hands the page their in-memory addresses.
+const asset = p => (window.outfitterFiles && window.outfitterFiles[p]) || p;
 function pic(it) {
   if (it.img) return `<img class="ph ${it.cut ? 'cut' : 'photo'}" data-ref="${esc(it.img)}" data-iid="${esc(it.id)}" alt="${esc(it.name)}" decoding="async">`;
   return Shapes.svg(shapeItem(it));
@@ -216,7 +218,7 @@ function hydrate(root) {
   for (const img of root.querySelectorAll('img[data-ref]:not([src])')) {
     const ref = img.dataset.ref;
     img.addEventListener('error', () => fallbackImg(img), { once: true });
-    Promise.resolve(ref.startsWith('u:') ? ref.slice(2) : store.url(ref))
+    Promise.resolve(ref.startsWith('u:') ? asset(ref.slice(2)) : store.url(ref))
       .then(u => (u ? (img.src = u) : fallbackImg(img)), () => fallbackImg(img));
   }
 }
@@ -1341,7 +1343,7 @@ let bodySeed = null; // measurements sent in chat (mine/body.json), copied into 
 const myBody = () => S.prefs.get('body')?.m || bodySeed || {};
 async function pieceSrc(it) {
   if (it.img && it.cut) {
-    if (it.img.startsWith('u:')) return it.img.slice(2);
+    if (it.img.startsWith('u:')) return asset(it.img.slice(2));
     try { const u = await store.url(it.img); if (u) return u; } catch (e) { /* fall back to a drawing */ }
   }
   const svg = Shapes.svg(shapeItem({ ...it, img: null })).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" ');
@@ -1497,7 +1499,7 @@ function openBody() {
 }
 async function loadBodySeed() {
   try {
-    const r = await fetch('mine/body.json', { cache: 'no-store' });
+    const r = await fetch(asset('mine/body.json'), { cache: 'no-store' });
     if (!r.ok) return null;
     const m = Body.clean((await r.json()).body);
     return Object.keys(m).length ? m : null;
@@ -2053,7 +2055,7 @@ applyType(ls.get('type', 'editorial'));
 /* ================= starter shoes, samples, backup ================= */
 async function loadStarter() {
   try {
-    const r = await fetch('mine/starter.json', { cache: 'no-store' });
+    const r = await fetch(asset('mine/starter.json'), { cache: 'no-store' });
     if (!r.ok) return null;
     const j = await r.json();
     return j && Array.isArray(j.items) ? j : null;
@@ -2069,7 +2071,7 @@ async function addStarter(btn, all = false) {
   for (const s of list) {
     let img = null;
     if (store.photos) {
-      try { const b = await (await fetch('mine/' + s.file)).blob(); img = await store.putImage(b); } catch (e) { console.error(e); }
+      try { const b = await (await fetch(asset('mine/' + s.file))).blob(); img = await store.putImage(b); } catch (e) { console.error(e); }
     }
     save('items', Object.assign(baseItem(), cleanItem(s), { id: s.id, img, cut: !!img, created: Date.now() + i++ }, place === 'with' ? { withMe: true } : {}));
   }
@@ -2237,8 +2239,11 @@ function openSettings() {
       : ['Not being saved', 'This browser is blocking storage, so export a backup before you close the page.'];
   const hasSample = [...S.items.values()].some(i => i.sample);
   const starterLeft = pendingStarter();
+  const locked = window.outfitterLock;
   const d = sheet(`${head('Settings &amp; backup')}
     <div class="storebox"><b>${where[0]}</b><span class="small">${where[1]}</span></div>
+    ${locked ? `<div class="storebox lockbox"><b>${I.lock} Password-locked</b><span class="small">${locked.remembered ? 'This phone stays unlocked.' : 'Asks for the password each visit.'} On a friend’s phone, lock and erase when you’re done.</span>
+      <div class="acts"><button type="button" class="btn soft" data-a="lock">Lock now</button><button type="button" class="btn ghost danger" data-a="lockwipe">Lock &amp; erase from this phone</button></div></div>` : ''}
     <fieldset class="fld typepick"><legend>Font style</legend>
       <div class="chips wrap">${TYPES.map(([k, lab, fam]) => `<label class="chip typechip"><input type="radio" name="type" value="${k}"${(ls.get('type', 'editorial') === k) ? ' checked' : ''}><b style="font-family:${fam}">Aa</b> ${lab}</label>`).join('')}</div>
     </fieldset>
@@ -2266,7 +2271,21 @@ function openSettings() {
     if (a === 'sample') { d.close(); addSamples(); }
     if (a === 'rmsample') { d.close(); removeSamples(); }
     if (a === 'wipe') { d.close(); wipeAll(); }
+    if (a === 'lock') { d.close(); lockPhone(false); }
+    if (a === 'lockwipe') { d.close(); lockPhone(true); }
   });
+}
+// Locked site only: forget the password here, and optionally the closet this browser keeps.
+async function lockPhone(erase) {
+  if (erase) {
+    const ok = await ask('Lock and erase?', 'This removes the closet, photos and settings saved in this browser, then locks the page. Pieces you added only on this phone are gone unless you exported a backup.', 'Lock & erase', true);
+    if (!ok) return;
+    await chain;
+    try { store.close?.(); } catch (e) { /* already closed */ }
+    await new Promise(r => { const q = indexedDB.deleteDatabase('srotos-outfitter'); q.onsuccess = q.onerror = q.onblocked = r; });
+    try { for (const k of Object.keys(localStorage)) if (k.startsWith('outfitter.')) localStorage.removeItem(k); } catch (e) { /* storage off */ }
+  }
+  window.outfitterLock.lock();
 }
 
 function openHelp() {
