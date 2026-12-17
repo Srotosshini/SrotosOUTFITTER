@@ -9,7 +9,9 @@ A phone-friendly wardrobe organizer. Photograph your clothes, sort them into sec
 - **Adding fast**: pick several photos at once to add a batch, with one section for all or one each. The add form keeps the basics up front (photo, section, sub-section, color) and folds pattern, seasons, brand, price and notes under **More details**. Names are optional: a blank name becomes something like "Navy jeans". **Add & next** saves and opens a fresh form in the same sub-section.
 - **Today**: the closet opens with today's outfit, so you can log it with **I wore it**, pick one, or mix one in a tap. Logging the same piece or outfit twice in a day is blocked.
 - **Mix**: one swipeable row per layer (layer, top or dress, bottom, shoes, plus bag and extra if you turn them on). Each row shows the name of the piece in the middle. Lock a row to keep it while **Shuffle** changes the rest. A one-time tip explains swiping and locking, and saving a look you already have points you to the existing outfit. Shuffle prefers combinations whose colors and seasons go together, and picking a dress folds the bottom row away.
-- **Outfits**: saved looks shown as flat-lays, filtered by occasion or favorites. Log "Wore it today", plan a look for a date, or reopen it in Mix to edit.
+- **On me**: switch Mix from **Rows** to **On me** to see the outfit on a front-view figure drawn from your measurements (**Settings › My body & figure**). Clothes are fitted to the figure: each piece is sized from its shoulders or waistband, widened row by row to wrap the body, and sleeves are moved out to follow the arms. Anything you leave blank is estimated from the rest. **Save as picture** makes a PNG of the outfit on the figure with its name and the date.
+- **Font style**: **Settings › Font style** switches between Magazine (the default serif), Soft serif, Bubbly and the original Scrapbook lettering.
+- **Outfits**: saved looks shown as flat-lays, filtered by occasion or favorites. Log "Wore it today", plan a look for a date, see it on your figure, or reopen it in Mix to edit.
 - **Plan**: the next seven days (or any week), with a quick "Surprise me" that favors outfits you haven't worn lately.
 - **Insights**: counts by section, a strip of your wardrobe's colors, most-worn pieces, pieces waiting to be worn, and cost per wear when you enter prices.
 - **Backup**: export everything, photos included, to a `.json` file and import it again on any device.
@@ -40,9 +42,10 @@ To put it online for free with GitHub Pages: in the repository, open **Settings 
 | `index.html` | Page structure and the five tabs |
 | `styles.css` | Look and layout, phone first, light and dark |
 | `js/app.js` | Closet, Mix, Outfits, Plan, Insights, settings |
+| `js/body.js` | The figure drawn from measurements, and fitting clothes onto it |
 | `js/shapes.js` | Drawn garments for pieces without photos |
 | `js/imaging.js` | Background removal, trimming and color picking |
 | `js/store.js` | Saving: browser storage, or Claude account storage |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Install to home screen and offline use |
 
-Personal photos used to pre-fill a closet live in `mine/`, which is git-ignored so they never land in this public repository.
+Personal photos and measurements used to pre-fill a closet live in `mine/`, which is git-ignored so they never land in this public repository. Measurements entered in the app are saved with the rest of the closet (in your Claude account or this browser), never in the code.

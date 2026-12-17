@@ -4,12 +4,12 @@
    - local: anywhere else, IndexedDB in this browser.
    - memory: last resort when the browser allows no storage at all. */
 const Store = (() => {
-  const KINDS = ['items', 'outfits', 'plan'];
+  const KINDS = ['items', 'outfits', 'plan', 'prefs']; // prefs: one-off settings such as body measurements
 
   /* ---------- IndexedDB ---------- */
   function idb() {
     return new Promise((res, rej) => {
-      const r = indexedDB.open('srotos-outfitter', 1);
+      const r = indexedDB.open('srotos-outfitter', 2);
       r.onupgradeneeded = () => {
         const db = r.result;
         for (const k of KINDS) if (!db.objectStoreNames.contains(k)) db.createObjectStore(k, { keyPath: 'id' });
@@ -56,11 +56,11 @@ const Store = (() => {
   }
 
   function memory() {
-    const data = { items: new Map(), outfits: new Map(), plan: new Map() };
+    const data = Object.fromEntries(KINDS.map(k => [k, new Map()]));
     const imgs = new Map();
     return {
       kind: 'memory', photos: true,
-      async load() { return { items: [...data.items.values()], outfits: [...data.outfits.values()], plan: [...data.plan.values()] }; },
+      async load() { return Object.fromEntries(KINDS.map(k => [k, [...data[k].values()]])); },
       async put(k, o) { data[k].set(o.id, o); },
       async del(k, id) { data[k].delete(id); },
       async putImage(blob) { const id = 'm:' + Math.random().toString(36).slice(2); imgs.set(id, URL.createObjectURL(blob)); return id; },

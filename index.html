@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Srotos Outfitter</title>
-<meta name="claude:search" content="A phone-friendly wardrobe organizer: photograph your clothes, sort them into sections and sub-sections, and swipe through tops, bottoms, layers and shoes to mix outfits. Add a batch of photos at once, save looks, log today’s outfit in one tap, plan the week and see which pieces you wear most. Looks like a handmade scrapbook or zine in shades of blue: baby-blue paper, navy ink, ransom-note lettering, taped polaroid cards, clothes as white-edged stickers and a cobalt cutting mat for mixing.">
+<meta name="claude:search" content="A phone-friendly wardrobe organizer: photograph your clothes, sort them into sections and sub-sections, and swipe through tops, bottoms, layers and shoes to mix outfits, or see an outfit on a body figure drawn from your own measurements and save it as a picture. Add a batch of photos at once, save looks, log today’s outfit in one tap, plan the week and see which pieces you wear most. Looks like a fashion-magazine scrapbook in shades of blue: baby-blue paper, navy ink, an elegant serif with italic labels (other font styles in Settings), ransom-note lettering, taped polaroid cards, clothes as white-edged stickers and a cobalt cutting mat for mixing.">
 <meta name="description" content="Organize your wardrobe, mix outfits by swiping, plan the week.">
 <meta name="theme-color" content="#cfe3ff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0b1640" media="(prefers-color-scheme: dark)">
@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Karla:wght@400;500;700;800&family=Shrikhand&display=swap">
+<link rel="stylesheet" id="type-css" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..800;1,9..40,400..800&family=Instrument+Serif:ital@0;1&display=swap">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -75,7 +75,13 @@
       <div class="mixmain">
         <p class="mixctx" id="mix-ctx" hidden></p>
         <div class="tip" id="mix-tip" hidden></div>
-        <div class="chips scroll rowchips" id="row-chips" aria-label="Layers to include"></div>
+        <div class="mixtop">
+          <div class="seg" id="mix-mode" role="group" aria-label="How to show the outfit">
+            <button type="button" data-mode="rows" aria-pressed="true">Rows</button>
+            <button type="button" data-mode="me" aria-pressed="false">On me</button>
+          </div>
+          <div class="chips scroll rowchips" id="row-chips" aria-label="Layers to include"></div>
+        </div>
         <div class="stage" id="stage"></div>
         <div class="mixacts">
           <button class="btn coral" id="shuffle" type="button">
@@ -137,6 +143,7 @@
 <script src="js/shapes.js"></script>
 <script src="js/imaging.js"></script>
 <script src="js/store.js"></script>
+<script src="js/body.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

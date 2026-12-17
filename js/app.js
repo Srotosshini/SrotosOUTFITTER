@@ -42,6 +42,8 @@ const I = {
   trash: '<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>',
   mix: '<svg viewBox="0 0 24 24"><path d="M3 7h3c4 0 6 10 10 10h5M3 17h3c1.6 0 2.8-1.6 3.9-3.6M14.1 9.6C15.2 7.6 16.4 7 18 7h3M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>',
   cal: '<svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/></svg>',
+  body: '<svg viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="2.2"/><path d="M8.5 9.5c1-1.4 6-1.4 7 0l1.5 6M8.5 9.5 7 15.5M10 9v12M14 9v12"/></svg>',
+  img: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m4 18 5-5 4 4 3-3 4 4"/></svg>',
   spark: '<svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>',
   down: '<svg viewBox="0 0 24 24"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>',
   up: '<svg viewBox="0 0 24 24"><path d="M12 20V8M6 13l6-6 6 6M5 4h14"/></svg>',
@@ -122,7 +124,7 @@ function ago(k) {
 const money = n => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /* ================= state & saving ================= */
-const S = { items: new Map(), outfits: new Map(), plan: new Map() };
+const S = { items: new Map(), outfits: new Map(), plan: new Map(), prefs: new Map() };
 let store = null, booted = false, starter = null;
 let pending = 0, chain = Promise.resolve();
 
@@ -165,9 +167,9 @@ function onRemote(kind, list, fromCache) {
   remote[kind] = list;
   seen.add(kind);
   if (!fromCache) solid.add(kind);
-  if (solid.size === 3) confirmed = true;
+  if (solid.size === Store.KINDS.length) confirmed = true;
   if (!pending) applyRemote();
-  if (bootWait && seen.size === 3) { const f = bootWait; bootWait = null; f(); }
+  if (bootWait && seen.size === Store.KINDS.length) { const f = bootWait; bootWait = null; f(); }
 }
 function onRemoteError(kind, e) {
   console.error(kind, e);
@@ -909,7 +911,7 @@ const ROWS = [
   { k: 'acc', label: 'Extra', cats: ['acc'], none: true, w: 0.75 },
 ];
 const ROW = Object.fromEntries(ROWS.map(r => [r.k, r]));
-const mix = { on: Object.assign({ outer: true, top: true, bottom: true, shoes: true, bag: false, acc: false }, ls.get('rows', {})), sel: {}, lock: {}, editing: null, planFor: null, started: false };
+const mix = { on: Object.assign({ outer: true, top: true, bottom: true, shoes: true, bag: false, acc: false }, ls.get('rows', {})), sel: {}, lock: {}, editing: null, planFor: null, started: false, mode: ls.get('mixMode', 'rows') === 'me' ? 'me' : 'rows' };
 const rowItems = r => [...S.items.values()].filter(i => r.cats.includes(i.cat))
   .sort((a, b) => r.cats.indexOf(a.cat) - r.cats.indexOf(b.cat) || (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || (b.created || 0) - (a.created || 0));
 const isDress = id => S.items.get(id)?.cat === 'dress';
@@ -932,9 +934,13 @@ function renderMix() {
   else ctx.hidden = true;
 
   html($('#row-chips'), '<span class="chiplab" aria-hidden="true">Show</span>' + ROWS.map(r => chip('data-row', r.k, r.label, null, !!mix.on[r.k])).join(''));
+  for (const b of $$('#mix-mode [data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === mix.mode);
   const tip = $('#mix-tip');
-  tip.hidden = !!ls.get('mixTip', false) || !S.items.size;
-  if (!tip.hidden) tip.innerHTML = `<span>Swipe a row to change it, or tap a piece at the side. Tap ${I.unlock} to keep a piece while you shuffle the rest.</span><button type="button" class="btn plum sm" data-tipok>Got it</button>`;
+  const noBody = mix.mode === 'me' && !S.prefs.has('body') && !ls.get('bodyTip', false);
+  tip.hidden = !S.items.size || (mix.mode === 'me' ? !noBody : !!ls.get('mixTip', false));
+  if (!tip.hidden) tip.innerHTML = mix.mode === 'me'
+    ? `<span>This figure uses average measurements. Add yours to see clothes on your own shape.</span><button type="button" class="btn plum sm" data-fbody>Add mine</button>`
+    : `<span>Swipe a row to change it, or tap a piece at the side. Tap ${I.unlock} to keep a piece while you shuffle the rest.</span><button type="button" class="btn plum sm" data-tipok>Got it</button>`;
 
   for (const r of ROWS) {
     const ids = rowItems(r).map(i => i.id);
@@ -950,6 +956,8 @@ function renderMix() {
     return;
   }
   $('#shuffle').disabled = $('#save-mix').disabled = false;
+  stage.classList.toggle('me', mix.mode === 'me');
+  if (mix.mode === 'me') { renderOnMe(); return; }
   html(stage, ROWS.filter(r => mix.on[r.k]).map(rowHTML).join(''));
   for (const row of $$('.mrow', stage)) nameRow(row);
   for (const tr of $$('.track', stage)) {
@@ -1035,8 +1043,185 @@ function step(row, dir) {
   updatePreview();
 }
 function updatePreview() {
-  if (view !== 'mix' || !wide.matches) return;
-  html($('#mix-preview'), collage(currentParts()));
+  if (view !== 'mix') return;
+  if (mix.mode === 'me') refreshOnMe();
+  if (wide.matches) html($('#mix-preview'), collage(currentParts()));
+}
+
+/* ---------- On me: the outfit on a figure drawn from your measurements ---------- */
+let bodySeed = null; // measurements sent in chat (mine/body.json), copied into the account once
+const myBody = () => S.prefs.get('body')?.m || bodySeed || {};
+async function pieceSrc(it) {
+  if (it.img && it.cut) {
+    if (it.img.startsWith('u:')) return it.img.slice(2);
+    try { const u = await store.url(it.img); if (u) return u; } catch (e) { /* fall back to a drawing */ }
+  }
+  const svg = Shapes.svg(shapeItem({ ...it, img: null })).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" ');
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+async function wearing(parts) {
+  const out = [];
+  for (const id of Object.values(parts)) { const it = S.items.get(id); if (it) out.push({ src: await pieceSrc(it), cat: it.cat, sub: it.sub }); }
+  return out;
+}
+function frowHTML(r) {
+  const covered = r.k === 'bottom' && mix.on.top && isDress(mix.sel.top);
+  const it = mix.sel[r.k] && S.items.get(mix.sel[r.k]);
+  const n = rowItems(r).length, locked = !!mix.lock[r.k];
+  const name = covered ? 'Your dress covers this' : it ? it.name : n ? 'None' : `No ${catOf(r.cats[0]).label.toLowerCase()} yet`;
+  return `<div class="frow${covered ? ' covered' : ''}${locked ? ' locked' : ''}" data-frow="${r.k}">
+    <div class="fl"><span>${r.label}</span>${covered ? '' : `<button type="button" class="flock" data-flock aria-pressed="${locked}" aria-label="${locked ? 'Unlock' : 'Lock'} ${r.label.toLowerCase()}">${locked ? I.lock : I.unlock}</button>`}</div>
+    ${covered ? `<p class="fn">${name}</p>` : `<div class="fp"><button type="button" class="fnav" data-fstep="-1" aria-label="Previous ${r.label.toLowerCase()}">${I.left}</button><span class="fn">${esc(name)}</span><button type="button" class="fnav" data-fstep="1" aria-label="Next ${r.label.toLowerCase()}">${I.right}</button></div>`}
+  </div>`;
+}
+let figRO = null;
+function renderOnMe() {
+  const has = S.prefs.has('body');
+  html($('#stage'), `<div class="onme">
+    <div class="figbox"><canvas id="fig" role="img" aria-label="Your figure wearing this outfit"></canvas></div>
+    <div class="fctl"><div class="frows"></div>
+      <div class="fmore">
+        <button type="button" class="fbtn" data-fbody>${I.body}<span>${has ? 'My measurements' : 'Add my measurements'}</span></button>
+        <button type="button" class="fbtn" data-fpic>${I.img}<span>Save as picture</span></button>
+      </div>
+    </div>
+  </div>`);
+  if (figRO) figRO.disconnect();
+  figRO = new ResizeObserver(() => drawFigure());
+  figRO.observe($('#stage .figbox'));
+  refreshOnMe();
+}
+function refreshOnMe() {
+  const box = $('#stage .frows');
+  if (!box) return;
+  box.innerHTML = ROWS.filter(r => mix.on[r.k]).map(frowHTML).join('');
+  drawFigure();
+}
+let figT = 0;
+async function drawFigure() {
+  const c = $('#fig');
+  if (!c || !c.clientWidth) return;
+  const t = ++figT;
+  const pieces = await wearing(currentParts());
+  if (t !== figT || !c.isConnected) return;
+  try { await Body.render(c, myBody(), pieces); } catch (e) { console.error(e); }
+}
+function fstep(k, dir) {
+  if (mix.lock[k]) return toast('That one’s locked. Tap the lock to change it.');
+  const r = ROW[k];
+  const list = (r.none ? [null] : []).concat(rowItems(r).map(i => i.id));
+  if (!rowItems(r).length) return openItemForm(null, { cat: r.cats[0] });
+  const i = list.indexOf(mix.sel[k] ?? null);
+  mix.sel[k] = list[(i + dir + list.length) % list.length];
+  refreshOnMe();
+  if (wide.matches) html($('#mix-preview'), collage(currentParts()));
+}
+function setMixMode(m) {
+  mix.mode = m === 'me' ? 'me' : 'rows';
+  ls.set('mixMode', mix.mode);
+  renderMix();
+}
+// A picture of the outfit on the figure, with its name, to keep or send to someone.
+async function saveFigurePicture(btn) {
+  const parts = currentParts();
+  if (!Object.keys(parts).length) return toast('Pick a piece or two first.');
+  const label = btn && btn.innerHTML;
+  if (btn) { btn.disabled = true; btn.querySelector('span').textContent = 'Making it…'; }
+  try {
+    await document.fonts.ready;
+    const W = 1080, H = 1440, fig = document.createElement('canvas');
+    const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
+    await Body.render(fig, myBody(), await wearing(parts), { width: W, height: H - 230, dpr: 1, pad: 70, line: 3 });
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const x = c.getContext('2d');
+    x.fillStyle = v('--paper') || '#cfe3ff'; x.fillRect(0, 0, W, H);
+    x.fillStyle = v('--p1') || '#e6f2ff';
+    x.save(); x.translate(W / 2, (H - 230) / 2 + 30); x.rotate(-0.012); x.fillRect(-W / 2 + 60, -(H - 230) / 2 + 10, W - 120, H - 280); x.restore();
+    x.drawImage(fig, 0, 30);
+    const ink = v('--ink') || '#0f2a8a';
+    const name = (mix.editing && S.outfits.get(mix.editing)?.name) || autoOutfitName(parts);
+    x.fillStyle = ink; x.textAlign = 'center';
+    let fs = Math.round(58 * (+v('--display-s') || 1)), title = name;
+    const setF = () => { x.font = `${v('--display-st')} ${v('--display-w')} ${fs}px ${v('--display')}`; };
+    setF();
+    while (x.measureText(title).width > W - 120 && fs > 38) { fs -= 2; setF(); }
+    while (x.measureText(title).width > W - 120 && title.length > 4) title = title.slice(0, -2).trimEnd() + '…';
+    x.fillText(title, W / 2, H - 120);
+    x.font = `500 28px ${v('--font')}`;
+    x.fillStyle = v('--mute') || ink;
+    x.fillText(fmtDay(today(), { weekday: 'long', month: 'long', day: 'numeric' }) + ' · Srotos Outfitter', W / 2, H - 66);
+    const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+    if (!blob) throw new Error('no picture');
+    await saveFile(`outfit-${today()}.png`, blob, 'Picture saved');
+  } catch (e) { console.error(e); toast('Couldn’t make the picture here. Try again, or take a screenshot.'); }
+  finally { if (btn) { btn.disabled = false; btn.innerHTML = label; } }
+}
+async function saveFile(name, blob, done) {
+  if (store.downloads) {
+    try { await store.downloads.save({ filename: name, data: blob }); toast(done); } catch (e) { if (e && e.code !== 'declined') toast('Saving files isn’t available here. Try on a computer.'); }
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  toast(done);
+}
+
+/* ---------- My body: measurements for the figure ---------- */
+function openBody() {
+  const saved = S.prefs.get('body')?.m || {};
+  const start = Object.keys(saved).length ? saved : (bodySeed || {});
+  const main = Body.FIELDS.filter(f => f[3]), extra = Body.FIELDS.filter(f => !f[3]);
+  const field = ([k, lab, hint]) => `<label class="bf"><span class="bl">${lab}<small>${hint}</small></span><span class="bin"><input type="number" inputmode="decimal" step="0.1" min="1" name="${k}" value="${start[k] ?? ''}"><i>cm</i></span></label>`;
+  let dirty = false;
+  const d = sheet(`${head('My body', '<p class="small">Used only to draw your figure in Mix. Saved privately with your closet.</p>')}
+    <div class="bodywrap">
+      <div class="bfigbox"><canvas id="bfig" role="img" aria-label="Your figure"></canvas></div>
+      <form id="bform" class="bform" novalidate>
+        <div class="bgrid">${main.map(field).join('')}</div>
+        <details class="more"${extra.some(f => start[f[0]] != null) ? ' open' : ''}><summary>More measurements <small>shoulders, neck, inseam, wrist</small></summary><div class="bgrid">${extra.map(field).join('')}</div></details>
+        <p class="small">Leave any blank and it’s estimated from the rest. The grey number is the estimate.</p>
+      </form>
+    </div>
+    <div class="formbar"><button type="button" class="btn coral" id="bsave">Save</button></div>`, null, () => !dirty || discard());
+  const form = $('#bform', d);
+  const read = () => Body.clean(Object.fromEntries([...new FormData(form)].filter(([, v]) => v !== '').map(([k, v]) => [k, +v])));
+  const draw = () => {
+    const m = read();
+    const { m: full } = Body.fill(m);
+    for (const inp of $$('input', form)) inp.placeholder = Math.round(full[inp.name] * 10) / 10;
+    Body.render($('#bfig', d), m, [], { guides: true }).catch(console.error);
+  };
+  form.addEventListener('input', () => { dirty = true; draw(); });
+  requestAnimationFrame(draw);
+  $('#bsave', d).addEventListener('click', () => {
+    const m = read();
+    if (!m.height) { toast('Add your height so the figure is the right size.'); $('input[name=height]', form).focus(); return; }
+    save('prefs', { id: 'body', m, updated: Date.now() });
+    ls.set('bodyTip', true);
+    dirty = false;
+    d.close();
+    if (view === 'mix') renderMix();
+    toast('Saved. Your figure now uses your measurements.');
+  });
+}
+async function loadBodySeed() {
+  try {
+    const r = await fetch('mine/body.json', { cache: 'no-store' });
+    if (!r.ok) return null;
+    const m = Body.clean((await r.json()).body);
+    return Object.keys(m).length ? m : null;
+  } catch (e) { return null; }
+}
+// Measurements sent in chat go into the account once, so they can be edited like any other.
+async function seedBody() {
+  if (!bodySeed || S.prefs.has('body') || ls.get('bodySeeded', false)) return;
+  if (!(await ready())) return;
+  if (S.prefs.has('body')) return;
+  save('prefs', { id: 'body', m: bodySeed, updated: Date.now() });
+  ls.set('bodySeeded', true);
 }
 function harmony(c) {
   const its = Object.entries(c).filter(([k, v]) => v && !(k === 'bottom' && isDress(c.top))).map(([, v]) => S.items.get(v)).filter(Boolean);
@@ -1091,6 +1276,13 @@ function editInMix(o) {
   mix.sel = {};
   for (const r of ROWS) { mix.sel[r.k] = o.parts[r.k] || null; if (o.parts[r.k]) mix.on[r.k] = true; }
   mix.lock = {}; mix.editing = o.id; mix.planFor = null; mix.started = true;
+  go('mix');
+}
+function viewOnMe(o) {
+  mix.sel = {};
+  for (const r of ROWS) { mix.sel[r.k] = o.parts[r.k] || null; if (o.parts[r.k]) mix.on[r.k] = true; }
+  mix.lock = {}; mix.editing = null; mix.planFor = null; mix.started = true; mix.mode = 'me';
+  ls.set('mixMode', 'me');
   go('mix');
 }
 function autoOutfitName(parts) {
@@ -1176,6 +1368,7 @@ function openOutfit(id) {
           <div class="newsub"><input type="date" id="odate" aria-label="Date to plan this outfit"><button type="button" class="btn soft sm" data-a="plan">${I.cal} Plan</button></div></div>
         <div class="acts">
           ${wornOn(id, today()) ? `<button type="button" class="btn coral" disabled>${I.check} Worn today</button>` : `<button type="button" class="btn coral" data-a="wear">${I.check} Wore it today</button>`}
+          <button type="button" class="btn soft" data-a="onme">${I.body} See it on me</button>
           <button type="button" class="btn soft" data-a="edit">${I.mix} Edit in Mix</button>
           <button type="button" class="btn soft" data-a="fav">${favBtn(o.fav)}</button>
           <button type="button" class="btn ghost danger" data-a="del">${I.trash} Delete</button>
@@ -1191,6 +1384,7 @@ function openOutfit(id) {
     if (!a || !cur) return;
     if (a === 'wear') { d.close(); wearOutfit(id); }
     if (a === 'edit') { d.close(); editInMix(cur); }
+    if (a === 'onme') { d.close(); viewOnMe(cur); }
     if (a === 'del') { d.close(); deleteOutfit(id); }
     if (a === 'fav') { const n = clone(cur); n.fav = !n.fav; save('outfits', n); render(); e.target.closest('[data-a]').innerHTML = favBtn(n.fav); }
     if (a === 'plan') {
@@ -1318,6 +1512,30 @@ function renderInsights() {
     ${priced.length ? `<section class="ins-sec"><h3>Cost per wear</h3><p>Price divided by times worn. Lower is better value.</p>
       <div class="rows">${priced.slice(0, 5).map(({ it, cpw }) => irow(it, `<span class="big">${money(cpw)}</span>`)).join('')}</div></section>` : ''}`);
 }
+
+/* ================= font styles ================= */
+const GF = 'https://fonts.googleapis.com/css2?display=swap&family=';
+const TYPES = [
+  ['editorial', 'Magazine', '"Instrument Serif", serif', GF + 'DM+Sans:ital,opsz,wght@0,9..40,400..800;1,9..40,400..800&family=Instrument+Serif:ital@0;1'],
+  ['soft', 'Soft serif', '"Fraunces", serif', GF + 'Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,400..900,0..100,0..1;1,9..144,400..900,0..100,0..1&family=Nunito:wght@400..800'],
+  ['bubbly', 'Bubbly', '"Unbounded", sans-serif', GF + 'Figtree:wght@400..800&family=Unbounded:wght@400..800'],
+  ['scrapbook', 'Scrapbook', '"Shrikhand", serif', GF + 'Caveat:wght@500;700&family=Karla:wght@400;500;700;800&family=Shrikhand'],
+];
+function loadType(k) {
+  const t = TYPES.find(x => x[0] === k);
+  if (!t || k === 'editorial' || document.querySelector(`link[data-type="${k}"]`)) return;
+  const l = document.createElement('link');
+  l.rel = 'stylesheet'; l.href = t[3]; l.dataset.type = k;
+  document.head.append(l);
+}
+function applyType(k) {
+  if (!TYPES.some(t => t[0] === k)) k = 'editorial';
+  loadType(k);
+  if (k === 'editorial') delete document.documentElement.dataset.type; else document.documentElement.dataset.type = k;
+  ls.set('type', k);
+  if (booted && view === 'mix' && mix.mode === 'me') setTimeout(drawFigure, 300);
+}
+applyType(ls.get('type', 'editorial'));
 
 /* ================= starter shoes, samples, backup ================= */
 async function loadStarter() {
@@ -1449,18 +1667,10 @@ async function exportBackup(btn) {
       if (!it.img || images[it.img]) continue;
       try { const u = await store.url(it.img); if (u) images[it.img] = await blobToDataURL(await (await fetch(u)).blob()); } catch (e) { console.error(e); }
     }
-    const data = { app: 'srotos-outfitter', version: 1, exported: new Date().toISOString(), items: [...S.items.values()], outfits: [...S.outfits.values()], plan: [...S.plan.values()], images };
+    const data = { app: 'srotos-outfitter', version: 1, exported: new Date().toISOString(), items: [...S.items.values()], outfits: [...S.outfits.values()], plan: [...S.plan.values()], prefs: [...S.prefs.values()], images };
     const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
     const name = `outfitter-backup-${today()}.json`;
-    if (store.downloads) {
-      try { await store.downloads.save({ filename: name, data: blob }); toast('Backup saved'); } catch (e) { if (e && e.code !== 'declined') toast('Saving files isn’t available here. Try on a computer.'); }
-    } else {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob); a.download = name;
-      document.body.append(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-      toast('Backup downloaded');
-    }
+    await saveFile(name, blob, store.downloads ? 'Backup saved' : 'Backup downloaded');
   } finally { btn.disabled = false; btn.innerHTML = label; }
 }
 async function importBackup(file) {
@@ -1485,11 +1695,13 @@ async function importBackup(file) {
   }
   for (const raw of data.outfits || []) { const o = cleanOutfit(raw); if (o) { save('outfits', o); m++; } }
   for (const p of data.plan || []) if (p && DATE_RE.test(p.id || '') && ID_RE.test(p.outfitId || '')) save('plan', { id: p.id, outfitId: p.outfitId, worn: !!p.worn });
+  const body = (data.prefs || []).find(p => p && p.id === 'body');
+  if (body && Object.keys(Body.clean(body.m)).length) save('prefs', { id: 'body', m: Body.clean(body.m), updated: Date.now() });
   render();
   toast(`Imported ${plural(n, 'piece')} and ${plural(m, 'outfit')}`);
 }
 async function wipeAll() {
-  const ok = await ask('Delete everything?', 'This removes every piece, photo, outfit and plan from this closet, and it can’t be undone. Export a backup first if you might want it back.', 'Delete everything', true);
+  const ok = await ask('Delete everything?', 'This removes every piece, photo, outfit, plan and your measurements from this closet, and it can’t be undone. Export a backup first if you might want it back.', 'Delete everything', true);
   if (!ok) return;
   const imgs = [...S.items.values()].map(i => i.img).filter(Boolean);
   for (const k of Store.KINDS) for (const id of [...S[k].keys()]) remove(k, id);
@@ -1508,7 +1720,11 @@ function openSettings() {
   const starterLeft = pendingStarter();
   const d = sheet(`${head('Settings &amp; backup')}
     <div class="storebox"><b>${where[0]}</b><span class="small">${where[1]}</span></div>
+    <fieldset class="fld typepick"><legend>Font style</legend>
+      <div class="chips wrap">${TYPES.map(([k, lab, fam]) => `<label class="chip typechip"><input type="radio" name="type" value="${k}"${(ls.get('type', 'editorial') === k) ? ' checked' : ''}><b style="font-family:${fam}">Aa</b> ${lab}</label>`).join('')}</div>
+    </fieldset>
     <div class="list">
+      <button type="button" class="btn soft" data-a="body">${I.body} My body &amp; figure</button>
       <button type="button" class="btn soft" data-a="help">${I.spark} How it works</button>
       <button type="button" class="btn soft" data-a="export">${I.down} Export a backup</button>
       <label class="btn soft">${I.up} Import a backup<input type="file" class="vh" accept=".json,application/json" id="imp"></label>
@@ -1518,12 +1734,15 @@ function openSettings() {
     </div>
     <p class="small" style="margin-top:16px">Photos are shrunk and cut out right on your device before they’re saved.</p>`);
   $('#imp', d).addEventListener('change', e => { const f = e.target.files[0]; if (f) { d.close(); importBackup(f); } });
+  for (const t of TYPES) loadType(t[0]); // so each choice shows in its own letters
+  d.addEventListener('change', e => { if (e.target.name === 'type') applyType(e.target.value); });
   d.addEventListener('click', e => {
     const b = e.target.closest('[data-a]');
     if (!b) return;
     const a = b.dataset.a;
     if (a === 'export') exportBackup(b);
     if (a === 'help') { d.close(); openHelp(); }
+    if (a === 'body') { d.close(); openBody(); }
     if (a === 'starter') { d.close(); addStarter(null, true); }
     if (a === 'sample') { d.close(); addSamples(); }
     if (a === 'rmsample') { d.close(); removeSamples(); }
@@ -1594,6 +1813,19 @@ function wire() {
     }
     if (t.closest('[data-ctx]')) { mix.editing = null; mix.planFor = null; renderMix(); return; }
     if (t.closest('[data-tipok]')) { ls.set('mixTip', true); $('#mix-tip').hidden = true; return; }
+    const mm = t.closest('[data-mode]');
+    if (mm) { setMixMode(mm.dataset.mode); return; }
+    if (t.closest('[data-fbody]')) { ls.set('bodyTip', true); openBody(); return; }
+    const fp = t.closest('[data-fpic]');
+    if (fp) { saveFigurePicture(fp); return; }
+    const fr = t.closest('.frow');
+    if (fr) {
+      const k = fr.dataset.frow;
+      if (t.closest('[data-flock]')) { mix.lock[k] = !mix.lock[k]; refreshOnMe(); return; }
+      const fs = t.closest('[data-fstep]');
+      if (fs) fstep(k, +fs.dataset.fstep);
+      return;
+    }
     const add = t.closest('[data-add]');
     if (add) { openItemForm(null, { cat: add.dataset.add }); return; }
     const row = t.closest('.mrow');
@@ -1675,12 +1907,13 @@ async function boot() {
     if (store.kind === 'memory') note('This browser isn’t letting the page save. Export a backup from Settings before you close it.');
     else if (store.note === 'signed-out') note('Sign in to Claude to keep your closet in your account. For now it’s saved in this browser.');
   }
-  starter = await loadStarter();
+  [starter, bodySeed] = await Promise.all([loadStarter(), loadBodySeed()]);
   booted = true;
   route();
   const sp = $('#splash');
   sp.classList.add('gone');
   setTimeout(() => sp.remove(), 400);
+  seedBody();
   if ('serviceWorker' in navigator && !window.claude && window.top === window && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
