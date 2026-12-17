@@ -229,9 +229,11 @@ const Body = (() => {
       v = s * clamp(len, lim[0] * H, lim[1] * H) / len;
       y0 = L.shoulder - 1.2 - (sr - a.first) * v;
     } else if (kind === 'bottom') {
-      let sw = 0;
-      for (let i = a.first; i <= a.first + 3 && i <= a.last; i++) sw = Math.max(sw, span(i));
-      axis = (R(a.first).l + R(a.first).r) / 2;
+      // the waistband: the widest row near the top (a few rows deep, so a belt loop or a slanted edge can't stand in for it)
+      const band = Math.min(a.last, a.first + Math.max(3, Math.round((a.last - a.first) * 0.06)));
+      let sw = 0, sr = a.first;
+      for (let i = a.first; i <= band; i++) if (span(i) > sw) { sw = span(i); sr = i; }
+      axis = (R(sr).l + R(sr).r) / 2;
       s = (W.waist + 2) / Math.max(4, sw);
       const len = (a.last - a.first + 1) * s;
       const full = L.floor - 1.5 - L.waist;
@@ -354,16 +356,32 @@ const Body = (() => {
       if (R0 < aw) ctx.drawImage(img, R0 * sx, i * sy, (aw - R0) * sx, sy, (R0 - p.axis) * p.s + p.dx[i], y, (aw - R0) * p.s, H);
     }
   }
-  // A whole picture fitted inside a box (cm), centred on x and standing on the box's bottom edge.
-  function drawWhole(ctx, a, x, y, wd, ht, flip) {
+  // Width over height of what's drawn in a picture.
+  function aspect(a) {
+    const rows = a.rows.slice(a.first, a.last + 1).filter(Boolean);
+    if (!rows.length) return 1;
+    const l = Math.min(...rows.map(r => r.l)), r = Math.max(...rows.map(r => r.r));
+    return ((r - l) * (a.w / a.aw)) / ((a.last - a.first + 1) * (a.h / a.ah));
+  }
+  // Hats are sized to the head's width and hang from just above it, so ties and earflaps fall below.
+  // Wide brimmed hats get a wider box. Returned as [x, y, width, height, flip, hang].
+  function hatBox(a, hw, hh) {
+    const brim = aspect(a) > 1.6;
+    return [0, brim ? -hh * 0.12 : -hh * 0.2, hw * (brim ? 1.9 : 1.3), hh * 1.7, false, true];
+  }
+  // A whole picture fitted inside a box (cm), centred on x and standing on the box's bottom edge
+  // (or hanging from its top edge, for jewelry). part 'L' or 'R' takes one half of a pair, like one sock or glove;
+  // down turns it upside down, so a glove photographed fingers-up hangs fingers-down.
+  function drawWhole(ctx, a, x, y, wd, ht, flip, hang, part, down) {
     const { img, w, h, aw, ah, first, last } = a;
     const rows = a.rows.slice(first, last + 1).filter(Boolean);
-    const l = Math.min(...rows.map(r => r.l)), r = Math.max(...rows.map(r => r.r));
+    let l = Math.min(...rows.map(r => r.l)), r = Math.max(...rows.map(r => r.r));
+    if (part) { const m = (l + r) / 2; if (part === 'L') r = m; else l = m; }
     const cw = (r - l) * (w / aw), ch = (last - first + 1) * (h / ah);
     const sc = Math.min(wd / cw, ht / ch), dw = cw * sc, dh = ch * sc;
+    const y0 = hang ? y : y + ht - dh;
     ctx.save();
-    ctx.translate(x, y + ht - dh);
-    if (flip) ctx.scale(-1, 1);
+    if (down) { ctx.translate(x, y0 + dh); ctx.scale(flip ? 1 : -1, -1); } else { ctx.translate(x, y0); if (flip) ctx.scale(-1, 1); }
     ctx.drawImage(img, l * (w / aw), first * (h / ah), cw, ch, -dw / 2, 0, dw, dh);
     ctx.restore();
   }
@@ -397,8 +415,10 @@ const Body = (() => {
     const c = colors(), lw = (opts.line || 1.4) / sc;
 
     const fillStroke = (d, fill = c.skin) => { const p = new Path2D(d); ctx.fillStyle = fill; ctx.fill(p); ctx.lineWidth = lw; ctx.strokeStyle = c.line; ctx.lineJoin = 'round'; ctx.stroke(p); };
-    const order = { bottom: 1, shoes: 2, top: 3, dress: 3, outer: 4, acc: 6, bag: 7 };
-    const worn = looksIn.filter(Boolean).sort((x, y) => (order[x.cat] || 5) - (order[y.cat] || 5));
+    const order = { bottom: 1, shoes: 2, top: 3, dress: 3, outer: 4, jewel: 6, acc: 6, bag: 7 };
+    const sock = p => p.cat === 'acc' && p.sub === 'socks'; // socks go on before bottoms and shoes
+    const rank = p => (sock(p) ? 0.5 : order[p.cat] || 5);
+    const worn = looksIn.filter(Boolean).sort((x, y) => rank(x) - rank(y));
     const placed = worn.map(p => ({ ...p, at: place(g, p.a, p) }));
     const torso = placed.filter(p => p.at && p.cat !== 'bottom');
     const firstSleeved = torso.findIndex(p => p.at.sleeves);
@@ -413,7 +433,13 @@ const Body = (() => {
     if (firstSleeved < 0 && !torso.length) arms();
     for (const p of placed) {
       if (p.at && p.cat !== 'bottom' && (firstSleeved < 0 ? false : torso.indexOf(p) === firstSleeved)) arms();
-      if ((p.cat === 'bag' || p.cat === 'acc') && !armsDone) arms();
+      if (sock(p)) {
+        // knee-high from just under the knee to the floor, foot turned out; a photo of a pair gives one sock to each leg
+        const pair = aspect(p.a) > 0.55, top = g.L.knee + 3, ht = g.L.floor - top + 0.3, cx = (g.legs.lk + g.legs.la) / 2;
+        for (const sd of [-1, 1]) drawWhole(ctx, p.a, sd * cx, top, g.W.calf * 1.35, ht, !pair && sd > 0, true, pair ? (sd < 0 ? 'L' : 'R') : null, false);
+        continue;
+      }
+      if ((p.cat === 'bag' || p.cat === 'acc' || p.cat === 'jewel') && !armsDone) arms();
       if (p.at) { drawGarment(ctx, p.a, p.at); continue; }
       if (p.cat === 'shoes') {
         const r = p.a.rows[Math.round((p.a.first + p.a.last) / 2)];
@@ -427,18 +453,40 @@ const Body = (() => {
       } else if (p.cat === 'acc') {
         const hw = g.W.head, hh = g.L.chin;
         const box = ({
-          hat: [0, -hh * 0.18, hw * 1.5, hh * 0.55], sunglasses: [0, hh * 0.32, hw * 0.98, hh * 0.22],
+          hat: hatBox(p.a, hw, hh), sunglasses: [0, hh * 0.32, hw * 0.98, hh * 0.22],
           jewelry: [0, g.L.neckBase - 1, g.W.neck * 2, g.H * 0.07], scarf: [0, g.L.neckBase - 3, g.W.shoulder * 0.62, g.H * 0.2],
           belt: [0, g.L.waist - 2, g.W.waist + 4, 4],
         })[p.sub] || [0, g.L.neckBase - 1, g.W.neck * 2, g.H * 0.07];
-        p.late = box; // drawn after the head so hats and glasses sit on top
+        p.late = [box];
+        if (p.sub === 'gloves') { // one glove on each hand, fingers down
+          const pair = aspect(p.a) > 0.7, cx = (g.wrist[0] + g.hand[0]) / 2, top = g.wrist[1] - 5, ht = g.hand[1] - g.wrist[1] + 6.5, wd = g.W.wrist * 2.6;
+          p.late = [[cx, top, wd, ht, false, true, pair ? 'L' : null, true], [-cx, top, wd, ht, true, true, pair ? 'R' : null, true]];
+        } // drawn after the head so hats and glasses sit on top (a box may say to hang from its top)
+        continue;
+      } else if (p.cat === 'jewel') {
+        // Earrings hang from the ears, necklaces from the neck; bracelets, watches and rings go on the hand without the bag.
+        const hw = g.W.head, hh = g.L.chin;
+        const mid = p.a.rows[Math.round((p.a.first + p.a.last) / 2)];
+        const wx = -g.wrist[0], wy = g.wrist[1];
+        if (p.sub === 'earrings') {
+          // a pair side by side gives one earring to each ear; a single one is worn on both
+          const pair = mid && mid.n >= 2, ex = hw * 0.47, ey = hh * 0.56, ew = hw * 0.22, eh = hh * 0.27;
+          p.late = [[-ex, ey, ew, eh, false, true, pair ? 'L' : null], [ex, ey, ew, eh, !pair, true, pair ? 'R' : null]];
+        } else if (p.sub === 'bracelet' || p.sub === 'watch') {
+          p.late = [[wx, wy - 4.4, g.W.wrist * 1.8, p.sub === 'watch' ? 5.5 : 4.6, false, true]];
+        } else if (p.sub === 'ring') {
+          const t = 0.55;
+          p.late = [[-(g.wrist[0] + (g.hand[0] - g.wrist[0]) * t), wy + (g.hand[1] - wy) * t - 1.3, 2.6, 2.6, false, true]];
+        } else {
+          p.late = [[0, g.L.neckBase - 1.2, g.W.neck * 2.1, g.H * 0.09, false, true]];
+        }
         continue;
       }
     }
     arms();
     fillStroke(P.head);
     // neck line over collars
-    for (const p of placed) if (p.late) drawWhole(ctx, p.a, p.late[0], p.late[1], p.late[2], p.late[3], false);
+    for (const p of placed) for (const b of p.late || []) drawWhole(ctx, p.a, b[0], b[1], b[2], b[3], !!b[4], !!b[5], b[6], !!b[7]);
 
     if (opts.guides) {
       const lines = [['bust', 'Bust'], ['waist', 'Waist'], ['hip', 'Hips']];

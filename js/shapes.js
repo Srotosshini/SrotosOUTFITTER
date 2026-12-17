@@ -31,6 +31,12 @@ const Shapes = (() => {
     glasses: { f: ['M8 40 L44 40 L42 58 Q40 70 26 70 Q12 70 10 58 Z', 'M56 40 L92 40 L90 58 Q88 70 74 70 Q60 70 58 58 Z'], s: [['M44 45 Q50 38 56 45', 3], ['M8 41 L2 36 M92 41 L98 36', 3]] },
     scarf: { f: ['M30 6 L50 6 L52 92 L32 92 Z', 'M50 6 L70 6 L68 80 L50 82 Z'], x: 'M35 92 L35 98 M40 92 L40 98 M45 92 L45 98 M50 92 L50 98 M30 14 L70 14' },
     necklace: { f: ['M50 66 L58 76 L50 88 L42 76 Z'], s: [['M20 8 Q22 60 50 66 Q78 60 80 8', 2.5]] },
+    earrings: { f: ['M30 36 C19 52 19 70 30 74 C41 70 41 52 30 36 Z', 'M70 36 C59 52 59 70 70 74 C81 70 81 52 70 36 Z'], s: [['M30 36 L30 22 Q30 13 37 15', 2.5], ['M70 36 L70 22 Q70 13 77 15', 2.5]], x: 'M26 56 Q30 50 34 56 M66 56 Q70 50 74 56' },
+    bracelet: { f: ['M8 52 A42 24 0 1 1 92 52 A42 24 0 1 1 8 52 Z M20 52 A30 14 0 1 0 80 52 A30 14 0 1 0 20 52 Z'], x: 'M50 28 L50 38 M22 38 L28 44 M78 38 L72 44' },
+    ring: { f: ['M18 64 A32 26 0 1 1 82 64 A32 26 0 1 1 18 64 Z M28 64 A22 17 0 1 0 72 64 A22 17 0 1 0 28 64 Z', 'M50 12 L63 25 L50 40 L37 25 Z'], x: 'M37 25 L63 25 M44 25 L50 13 L56 25' },
+    watch: { f: ['M38 4 L62 4 L60 96 L40 96 Z', 'M28 50 A22 22 0 1 1 72 50 A22 22 0 1 1 28 50 Z'], x: 'M50 50 L50 37 M50 50 L59 55 M50 30 L50 32 M50 68 L50 70 M30 50 L32 50 M68 50 L70 50 M44 12 L56 12 M44 88 L56 88' },
+    gloves: { f: ['M10 96 L10 60 L4 47 Q1 41 6 39 Q9 38 12 42 L16 50 L16 18 Q16 13 20 13 Q24 13 24 18 L24 38 L25 10 Q25 5 29 5 Q33 5 33 10 L33 38 L34 13 Q34 8 38 8 Q42 8 42 13 L42 40 L43 25 Q43 21 46 21 Q49 21 49 25 L48 62 L44 96 Z', 'M90 96 L90 60 L96 47 Q99 41 94 39 Q91 38 88 42 L84 50 L84 18 Q84 13 80 13 Q76 13 76 18 L76 38 L75 10 Q75 5 71 5 Q67 5 67 10 L67 38 L66 13 Q66 8 62 8 Q58 8 58 13 L58 40 L57 25 Q57 21 54 21 Q51 21 51 25 L52 62 L56 96 Z'], x: 'M10 86 L45 86 M90 86 L55 86' },
+    socks: { f: ['M24 4 L44 4 L44 70 Q45 84 36 90 L24 96 Q14 99 10 93 Q7 87 14 83 L24 76 Z', 'M76 4 L56 4 L56 70 Q55 84 64 90 L76 96 Q86 99 90 93 Q93 87 86 83 L76 76 Z'], x: 'M24 13 L44 13 M24 17 L44 17 M76 13 L56 13 M76 17 L56 17' },
     belt: { f: ['M4 42 L96 42 L96 58 L4 58 Z'], s: [['M58 36 L76 36 L76 64 L58 64 Z', 3.5]], x: 'M84 50 L84 50.5 M90 50 L90 50.5' },
   };
 
@@ -65,10 +71,18 @@ const Shapes = (() => {
       case 'bag':
         if (has(/cross|clutch|purse|shoulder|mini|baguette|wallet/)) return 'cross';
         return 'tote';
+      case 'jewel':
+        if (has(/earring|stud|hoop|drop/)) return 'earrings';
+        if (has(/bracelet|bangle|cuff|anklet/)) return 'bracelet';
+        if (has(/watch/)) return 'watch';
+        if (has(/\bring|signet|band/)) return 'ring';
+        return 'necklace';
       case 'acc':
-        if (has(/glass|sunnies|shades/)) return 'glasses';
+        if (has(/glass|sunnies|shades|goggle/)) return 'glasses';
         if (has(/scarf|shawl|wrap/)) return 'scarf';
         if (has(/belt/)) return 'belt';
+        if (has(/glove|mitten|mitt\b/)) return 'gloves';
+        if (has(/sock|tights|stocking|legging warmer|leg warmer/)) return 'socks';
         if (has(/neck|jewel|earring|bracelet|ring|chain|pendant|watch/)) return 'necklace';
         return 'hat';
     }

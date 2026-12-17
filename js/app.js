@@ -65,7 +65,8 @@ const CATS = [
   { k: 'outer', label: 'Outerwear', one: 'layer', subs: [['jacket', 'Jackets', 'jacket'], ['blazer', 'Blazers', 'jacket'], ['coat', 'Coats & trenches', 'coat'], ['puffer', 'Puffers', 'coat'], ['cardigan', 'Cardigans', 'jacket']] },
   { k: 'shoes', label: 'Shoes', one: 'pair of shoes', subs: [['sneakers', 'Sneakers', 'sneaker'], ['ankle', 'Ankle boots', 'boot'], ['kneehigh', 'Knee-high boots', 'tallboot'], ['snow', 'Snow boots', 'snowboot'], ['heels', 'Heels', 'heel'], ['flats', 'Flats & loafers', 'flat'], ['sandals', 'Sandals', 'heel']] },
   { k: 'bag', label: 'Bags', one: 'bag', subs: [['tote', 'Totes', 'tote'], ['crossbody', 'Crossbody & shoulder', 'cross'], ['backpack', 'Backpacks', 'tote'], ['clutch', 'Clutches', 'cross']] },
-  { k: 'acc', label: 'Accessories', one: 'accessory', subs: [['jewelry', 'Jewelry', 'necklace'], ['hat', 'Hats', 'hat'], ['scarf', 'Scarves', 'scarf'], ['belt', 'Belts', 'belt'], ['sunglasses', 'Sunglasses', 'glasses']] },
+  { k: 'jewel', label: 'Jewelry', one: 'jewelry', subs: [['earrings', 'Earrings', 'earrings'], ['necklace', 'Necklaces', 'necklace'], ['bracelet', 'Bracelets', 'bracelet'], ['ring', 'Rings', 'ring'], ['watch', 'Watches', 'watch']] },
+  { k: 'acc', label: 'Accessories', one: 'accessory', subs: [['hat', 'Hats', 'hat'], ['scarf', 'Scarves', 'scarf'], ['belt', 'Belts', 'belt'], ['sunglasses', 'Sunglasses & goggles', 'glasses'], ['gloves', 'Gloves', 'gloves'], ['socks', 'Socks & tights', 'socks']] },
 ];
 const CAT = Object.fromEntries(CATS.map(c => [c.k, c]));
 const catOf = k => CAT[k] || CAT.top;
@@ -230,10 +231,10 @@ function collage(parts = {}) {
   const get = k => (parts[k] ? S.items.get(parts[k]) : null);
   const top = get('top');
   const dress = top && top.cat === 'dress';
-  const slots = { outer: get('outer'), top, bottom: dress ? null : get('bottom'), shoes: get('shoes'), bag: get('bag'), acc: get('acc') };
+  const slots = { outer: get('outer'), top, bottom: dress ? null : get('bottom'), shoes: get('shoes'), bag: get('bag'), jewel: get('jewel'), acc: get('acc') };
   const any = Object.values(slots).some(Boolean);
   if (!any) return '<div class="collage blank">No pieces</div>';
-  const sides = slots.outer || slots.bag || slots.acc;
+  const sides = slots.outer || slots.bag || slots.acc || slots.jewel;
   return `<div class="collage${dress ? ' dress' : ''}${sides ? '' : ' nosides'}">${Object.entries(slots).map(([k, it]) => (it ? `<div class="c-${k}">${pic(it)}</div>` : '')).join('')}</div>`;
 }
 
@@ -466,7 +467,7 @@ const shownStarter = () => { const h = starterHidden(); return pendingStarter().
 const starterWord = list => list.every(s => s.cat === 'shoes') ? ['pair', 'pairs'] : ['piece', 'pieces'];
 // A long list of names is hard to read, so many pieces are counted by section: "8 dresses, 4 pairs of shoes and 1 top".
 function starterSummary(list) {
-  const many = one => one === 'dress' ? 'dresses' : one === 'accessory' ? 'accessories' : one.startsWith('pair ') ? one.replace('pair ', 'pairs ') : one + 's';
+  const many = one => one === 'dress' ? 'dresses' : one === 'accessory' ? 'accessories' : one === 'jewelry' ? 'pieces of jewelry' : one.startsWith('pair ') ? one.replace('pair ', 'pairs ') : one + 's';
   const parts = Object.entries(countBy(list, s => s.cat)).sort((a, b) => b[1] - a[1])
     .map(([k, n]) => plural(n, catOf(k).one, many(catOf(k).one)));
   return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0];
@@ -748,9 +749,9 @@ const ONE = {
   jacket: 'jacket', blazer: 'blazer', coat: 'coat', puffer: 'puffer jacket', cardigan: 'cardigan',
   sneakers: 'sneakers', ankle: 'ankle boots', kneehigh: 'knee-high boots', snow: 'snow boots', heels: 'heels', flats: 'flats', sandals: 'sandals',
   tote: 'tote bag', crossbody: 'crossbody bag', backpack: 'backpack', clutch: 'clutch',
-  jewelry: 'jewelry', hat: 'hat', scarf: 'scarf', belt: 'belt', sunglasses: 'sunglasses',
+  jewelry: 'jewelry', earrings: 'earrings', necklace: 'necklace', bracelet: 'bracelet', ring: 'ring', watch: 'watch', hat: 'hat', scarf: 'scarf', belt: 'belt', sunglasses: 'sunglasses', gloves: 'gloves', socks: 'socks',
 };
-const CAT_ONE = { top: 'top', bottom: 'bottoms', dress: 'dress', outer: 'jacket', shoes: 'shoes', bag: 'bag', acc: 'accessory' };
+const CAT_ONE = { top: 'top', bottom: 'bottoms', dress: 'dress', outer: 'jacket', shoes: 'shoes', bag: 'bag', jewel: 'jewelry', acc: 'accessory' };
 function autoName(f) {
   const kind = f.sub && f.sub[0] === '~' ? f.sub.slice(1).toLowerCase() : ONE[f.sub] || CAT_ONE[f.cat] || 'piece';
   return `${colorName(f.color)} ${kind}`;
@@ -1173,10 +1174,11 @@ const ROWS = [
   { k: 'bottom', label: 'Bottom', cats: ['bottom'], w: 1.3 },
   { k: 'shoes', label: 'Shoes', cats: ['shoes'], w: 1.2 },
   { k: 'bag', label: 'Bag', cats: ['bag'], none: true, w: 0.8 },
+  { k: 'jewel', label: 'Jewelry', cats: ['jewel'], none: true, w: 0.7 },
   { k: 'acc', label: 'Extra', cats: ['acc'], none: true, w: 0.75 },
 ];
 const ROW = Object.fromEntries(ROWS.map(r => [r.k, r]));
-const mix = { on: Object.assign({ outer: true, top: true, bottom: true, shoes: true, bag: false, acc: false }, ls.get('rows', {})), sel: {}, lock: {}, editing: null, planFor: null, started: false, mode: ls.get('mixMode', 'rows') === 'me' ? 'me' : 'rows' };
+const mix = { on: Object.assign({ outer: true, top: true, bottom: true, shoes: true, bag: false, jewel: false, acc: false }, ls.get('rows', {})), sel: {}, lock: {}, editing: null, planFor: null, started: false, mode: ls.get('mixMode', 'rows') === 'me' ? 'me' : 'rows' };
 const rowItems = r => [...S.items.values()].filter(i => r.cats.includes(i.cat) && (i.wish || here(i) || i.id === mix.sel[r.k]))
   .sort((a, b) => r.cats.indexOf(a.cat) - r.cats.indexOf(b.cat) || (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || (b.created || 0) - (a.created || 0));
 const isDress = id => S.items.get(id)?.cat === 'dress';
@@ -1199,6 +1201,7 @@ function renderMix() {
   else ctx.hidden = true;
 
   const mine = owned(), avail = mine.filter(i => here(i));
+  if (!('jewel' in ls.get('rows', {})) && !mix.on.jewel && mine.some(i => i.cat === 'jewel')) mix.on.jewel = true;
   const pIcon = (PLACES.find(x => x[0] === place) || PLACES[2])[2];
   const placeSel = mine.length ? `<label class="placesel" title="Mix from">${I[pIcon]}<select id="mix-place" aria-label="Mix from">${PLACES.map(([k, l]) => `<option value="${k}"${k === place ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : '';
   html($('#row-chips'), placeSel + '<span class="chiplab" aria-hidden="true">Show</span>' + ROWS.map(r => chip('data-row', r.k, r.label, null, !!mix.on[r.k])).join(''));
@@ -1494,6 +1497,18 @@ async function loadBodySeed() {
   } catch (e) { return null; }
 }
 // Measurements sent in chat go into the account once, so they can be edited like any other.
+// Pieces saved back when jewelry was a sub-section of Accessories move to Jewelry, with the outfits that wore them.
+async function moveOldJewelry() {
+  if (!(await ready())) return;
+  const old = [...S.items.values()].filter(oldJewel);
+  if (!old.length) return;
+  for (const it of old) save('items', { ...it, cat: 'jewel', sub: jewelSub(it.name) });
+  for (const o of [...S.outfits.values()]) {
+    const a = o.parts && o.parts.acc;
+    if (a && S.items.get(a)?.cat === 'jewel' && !o.parts.jewel) { const n = clone(o); n.parts.jewel = a; delete n.parts.acc; save('outfits', n); }
+  }
+  render();
+}
 async function seedBody() {
   if (!bodySeed || S.prefs.has('body') || ls.get('bodySeeded', false)) return;
   if (!(await ready())) return;
@@ -1529,7 +1544,7 @@ function shuffle(animate = true) {
       // a locked bottom stays visible: don't cover it with a dress
       if (r.k === 'top' && mix.lock.bottom && mix.on.bottom && mix.sel.bottom) items = items.filter(i => i.cat !== 'dress');
       if (!items.length) { c[r.k] = null; continue; }
-      if (r.none && Math.random() < (r.k === 'outer' ? 0.4 : 0.5)) { c[r.k] = null; continue; }
+      if (r.none && Math.random() < (r.k === 'outer' ? 0.4 : r.k === 'jewel' ? 0.3 : 0.5)) { c[r.k] = null; continue; }
       c[r.k] = items[Math.floor(Math.random() * items.length)].id;
     }
     const fresh = rows.some(r => !mix.lock[r.k] && c[r.k] !== mix.sel[r.k]) ? 1 : 0;
@@ -1662,7 +1677,7 @@ async function readPhoto(canvas, signal) {
   if (!blob) return null;
   const prompt = `You label one photo of a clothing item for a wardrobe app. Reply with JSON only, in this shape:
 {"section":"top","sub":"knit","name":"Cream cable-knit sweater","color":"Cream","pattern":"solid","seasons":["fall","winter"]}
-- section: one of ${CATS.map(c => c.k).join(', ')} (top = tops and blouses, outer = jackets and coats, acc = jewelry, hats, scarves, belts, sunglasses)
+- section: one of ${CATS.map(c => c.k).join(', ')} (top = tops and blouses, outer = jackets and coats, jewel = earrings, necklaces, bracelets, rings and watches, acc = hats, scarves, belts, sunglasses and goggles, gloves, socks and tights)
 - sub: the best sub-section key for that section, or "" if none fits:
 ${CATS.map(c => `  ${c.k}: ${c.subs.map(x => x[0]).join(', ')}`).join('\n')}
 - name: a short everyday name, 2 to 5 words, color first, like "Black ruffle mini dress"
@@ -1756,8 +1771,8 @@ function openStylist(opts = {}) {
     const occL = STYLE_OCC.find(o => o[0] === occ);
     const prompt = `You are a warm, practical personal stylist inside a wardrobe app. Put together up to 3 different outfits using ONLY the pieces in the list below, by their exact ids.
 Today is ${fmtDay(today(), { weekday: 'long', month: 'long', day: 'numeric' })} (${seasonNow()}). Occasion: ${occL[1]}. Weather: ${WEATHER.find(w => w[0] === wx)[1]}.${note ? `\nThe wearer adds: "${note}"` : ''}${must ? `\nEvery outfit must include the piece with id ${must}.` : ''}
-Rules: each outfit has a "top" (a top or a dress) and "shoes" when there are any; a "bottom" unless the top is a dress; "outer", "bag" and "acc" only when they help. Choose colors that go together and pieces right for the weather and the occasion. Lean towards favorites and pieces not worn lately. Use a wishlist piece in at most one outfit. Make the outfits clearly different from each other.
-Reply with JSON only: {"looks":[{"name":"a short fun name, at most 5 words","top":"id","bottom":"id or empty","outer":"id or empty","shoes":"id or empty","bag":"id or empty","acc":"id or empty","why":"one sentence on why it works, at most 22 words"}],"tip":"one short styling tip for today, at most 18 words"}
+Rules: each outfit has a "top" (a top or a dress) and "shoes" when there are any; a "bottom" unless the top is a dress; "outer", "bag", "jewel" (jewelry) and "acc" only when they help. Choose colors that go together and pieces right for the weather and the occasion. Lean towards favorites and pieces not worn lately. Use a wishlist piece in at most one outfit. Make the outfits clearly different from each other.
+Reply with JSON only: {"looks":[{"name":"a short fun name, at most 5 words","top":"id","bottom":"id or empty","outer":"id or empty","shoes":"id or empty","bag":"id or empty","jewel":"id or empty","acc":"id or empty","why":"one sentence on why it works, at most 22 words"}],"tip":"one short styling tip for today, at most 18 words"}
 Pieces:
 ${JSON.stringify(list)}`;
     let r = null, err = '';
@@ -2066,7 +2081,7 @@ function sampleData() {
     it('heels', 'Red heels', 'shoes', 'heels', '#d23a2b', { wears: 1, lastWorn: addDays(t, -20) }),
     it('tote', 'Tan tote', 'bag', 'tote', '#c09564', { wears: 10, lastWorn: addDays(t, -1) }),
     it('cross', 'Black crossbody', 'bag', 'crossbody', '#1d1d1f', { wears: 7, lastWorn: addDays(t, -8) }),
-    it('necklace', 'Gold pendant necklace', 'acc', 'jewelry', '#cfa940', { wears: 3, lastWorn: addDays(t, -20) }),
+    it('necklace', 'Gold pendant necklace', 'jewel', 'necklace', '#cfa940', { wears: 3, lastWorn: addDays(t, -20) }),
     it('sunnies', 'Tortoise sunglasses', 'acc', 'sunglasses', '#6e4b33', { seasons: ['spring', 'summer'], wears: 4, lastWorn: addDays(t, -1) }),
     it('scarf', 'Plaid wool scarf', 'acc', 'scarf', '#76202c', { pattern: 'checks', color2: '#1f2c4c', seasons: ['fall', 'winter'] }),
   ];
@@ -2074,7 +2089,7 @@ function sampleData() {
   const outfits = [
     o('o1', 'Weekend errands', 'casual', { top: 'breton', bottom: 'jeans', shoes: 'sneak', bag: 'tote', acc: 'sunnies' }, { wears: 4, lastWorn: addDays(t, -1), fav: true }),
     o('o2', 'Office classic', 'work', { outer: 'blazer', top: 'oxford', bottom: 'trousers', shoes: 'ankle', bag: 'cross' }, { wears: 3, lastWorn: addDays(t, -8) }),
-    o('o3', 'Dinner date', 'date', { top: 'slip', shoes: 'heels', bag: 'cross', acc: 'necklace' }, { wears: 1, lastWorn: addDays(t, -20) }),
+    o('o3', 'Dinner date', 'date', { top: 'slip', shoes: 'heels', bag: 'cross', jewel: 'necklace' }, { wears: 1, lastWorn: addDays(t, -20) }),
     o('o4', 'Autumn walk', 'casual', { outer: 'trench', top: 'knit', bottom: 'skirt', shoes: 'ankle', acc: 'scarf' }),
   ];
   const plan = [{ id: addDays(t, -1), outfitId: 'smp-o1', worn: true }, { id: addDays(t, 1), outfitId: 'smp-o2', worn: false }, { id: addDays(t, 3), outfitId: 'smp-o3', worn: false }];
@@ -2100,8 +2115,13 @@ function removeSamples() {
 
 const ID_RE = /^[A-Za-z0-9_~:@+-][A-Za-z0-9_.~:@+-]{0,63}$/;
 const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+// Jewelry used to be a sub-section of Accessories. Which jewelry section a piece like that belongs in now.
+const jewelSub = name => ([['earring', 'earrings'], ['neck|pendant|chain|choker', 'necklace'], ['bracelet|bangle|cuff', 'bracelet'], ['watch', 'watch'], ['\\bring', 'ring']]
+  .find(([re]) => new RegExp(re, 'i').test(name || '')) || [, ''])[1];
+const oldJewel = r => r && r.cat === 'acc' && r.sub === 'jewelry';
 function cleanItem(r) {
   if (!r || typeof r !== 'object') return null;
+  if (oldJewel(r)) r = { ...r, cat: 'jewel', sub: jewelSub(r.name) };
   const cat = CAT[r.cat] ? r.cat : 'top';
   const sub = typeof r.sub === 'string' && (r.sub[0] === '~' || catOf(cat).subs.some(s => s[0] === r.sub)) ? r.sub.slice(0, 31) : '';
   const num = v => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
@@ -2115,8 +2135,9 @@ function cleanItem(r) {
     created: num(r.created) || Date.now(), ...(r.sample ? { sample: true } : {}), ...(r.wish ? { wish: true } : r.withMe ? { withMe: true } : {}), ...(r.laundry && !r.wish ? { laundry: true } : {}),
   };
 }
-function cleanOutfit(r) {
+function cleanOutfit(r, items) {
   if (!r || typeof r !== 'object' || !r.parts || typeof r.parts !== 'object') return null;
+  if (items && r.parts.acc && !r.parts.jewel && items.get(r.parts.acc)?.cat === 'jewel') r = { ...r, parts: { ...r.parts, jewel: r.parts.acc, acc: undefined } };
   const parts = {};
   for (const k of Object.keys(ROW)) if (typeof r.parts[k] === 'string' && ID_RE.test(r.parts[k])) parts[k] = r.parts[k];
   return {
@@ -2170,7 +2191,7 @@ async function importBackup(file) {
     if (!it.img) it.cut = false;
     save('items', it); n++;
   }
-  for (const raw of data.outfits || []) { const o = cleanOutfit(raw); if (o) { save('outfits', o); m++; } }
+  for (const raw of data.outfits || []) { const o = cleanOutfit(raw, S.items); if (o) { save('outfits', o); m++; } }
   for (const p of data.plan || []) if (p && DATE_RE.test(p.id || '') && ID_RE.test(p.outfitId || '')) save('plan', { id: p.id, outfitId: p.outfitId, worn: !!p.worn });
   const body = (data.prefs || []).find(p => p && p.id === 'body');
   if (body && Object.keys(Body.clean(body.m)).length) save('prefs', { id: 'body', m: Body.clean(body.m), updated: Date.now() });
@@ -2413,6 +2434,7 @@ async function boot() {
   sp.classList.add('gone');
   setTimeout(() => sp.remove(), 400);
   seedBody();
+  moveOldJewelry();
   getAI().then(x => { if (x && !aiOff) { aiOK = true; render(); } });
   if ('serviceWorker' in navigator && !window.claude && window.top === window && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
