@@ -227,6 +227,22 @@ img.ph.photo { filter: none; border-radius: 6px; }
 .shelf::-webkit-scrollbar { display: none; }
 .shelf > * { scroll-snap-align: start; }
 @media (min-width: 700px) { .shelf { grid-auto-columns: 172px; } }
+/* a shelf split by kind: each kind spans as many columns as it has pieces, its label above them */
+.shelf.kinds { grid-template-rows: auto 1fr; row-gap: 8px; padding-top: 12px; }
+.kgroup { position: relative; display: grid; grid-column: span var(--n); grid-row: span 2; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); grid-template-rows: auto 1fr; gap: 8px 16px; }
+@supports (grid-template-columns: subgrid) { .kgroup { grid-template-columns: subgrid; grid-template-rows: subgrid; } }
+.kgroup > .card { scroll-snap-align: start; }
+.kgroup + .kgroup::before { content: ''; position: absolute; left: -9px; top: 6px; bottom: 10px; border-left: 2px dashed var(--hl); }
+.klab {
+  grid-column: 1 / -1; justify-self: start; align-self: end; max-width: 100%; text-align: left;
+  border: 0; background: none; padding: 0; color: inherit; font: var(--hand-st) var(--hand-w) calc(21px * var(--hand-s))/1.2 var(--hand);
+}
+.klab > span {
+  padding: 0 5px; background: linear-gradient(transparent 55%, var(--hl) 55% 92%, transparent 92%);
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+.klab small { font: 700 12px var(--font); color: var(--mute); }
+button.klab { cursor: pointer; }
 .subh {
   display: flex; align-items: baseline; gap: 8px; width: fit-content; margin: 26px 0 4px; padding: 0 6px; font: var(--hand-st) var(--hand-w) calc(27px * var(--hand-s))/1.1 var(--hand);
   background: linear-gradient(transparent 55%, var(--hl) 55% 92%, transparent 92%);

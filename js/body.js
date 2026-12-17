@@ -206,7 +206,7 @@ const Body = (() => {
 
   const LEN = { // garment length as a share of height: [shortest, longest]
     top: [0.2, 0.42], jacket: [0.24, 0.45], blazer: [0.26, 0.46], cardigan: [0.24, 0.5], coat: [0.32, 0.72], puffer: [0.24, 0.62],
-    mini: [0.28, 0.5], midi: [0.44, 0.76], jumpsuit: [0.58, 0.8], shorts: [0.1, 0.24], skirt: [0.13, 0.5],
+    mini: [0.28, 0.5], midi: [0.44, 0.76], jumpsuit: [0.58, 0.8], shorts: [0.1, 0.24], skirt: [0.13, 0.5], shapewear: [0.1, 0.24],
   };
   const SHOE_H = { sneakers: 0.075, flats: 0.05, heels: 0.095, sandals: 0.065, ankle: 0.14, snow: 0.2, kneehigh: 0.3 };
 

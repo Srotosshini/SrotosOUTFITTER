@@ -59,9 +59,9 @@ const I = {
 /* ================= wardrobe vocabulary ================= */
 // Sections, each with sub-sections: [key, label, drawing]. People can add their own sub-sections too.
 const CATS = [
-  { k: 'top', label: 'Tops', one: 'top', subs: [['tee', 'T-shirts', 'tee'], ['shirt', 'Shirts & blouses', 'shirt'], ['knit', 'Sweaters & knits', 'long'], ['tank', 'Tanks & camis', 'tank'], ['hoodie', 'Hoodies & sweatshirts', 'hoodie'], ['longsleeve', 'Long sleeves', 'long']] },
-  { k: 'bottom', label: 'Bottoms', one: 'bottom', subs: [['jeans', 'Jeans', 'pants'], ['trousers', 'Trousers', 'pants'], ['skirt', 'Skirts', 'skirt'], ['shorts', 'Shorts', 'shorts'], ['leggings', 'Leggings & joggers', 'pants']] },
-  { k: 'dress', label: 'Dresses', one: 'dress', subs: [['mini', 'Mini dresses', 'dress'], ['midi', 'Midi & maxi', 'dress'], ['jumpsuit', 'Jumpsuits & sets', 'dress']] },
+  { k: 'top', label: 'Tops', one: 'top', subs: [['tee', 'T-shirts', 'tee'], ['shirt', 'Shirts & blouses', 'shirt'], ['knit', 'Sweaters & knits', 'long'], ['tank', 'Tanks & camis', 'tank'], ['hoodie', 'Hoodies & sweatshirts', 'hoodie'], ['longsleeve', 'Long sleeves', 'long'], ['zip', 'Zip-ups', 'long'], ['base', 'Base layers', 'long']] },
+  { k: 'bottom', label: 'Bottoms', one: 'bottom', subs: [['jeans', 'Jeans', 'pants'], ['trousers', 'Trousers', 'pants'], ['skirt', 'Skirts', 'skirt'], ['shorts', 'Shorts', 'shorts'], ['leggings', 'Leggings & joggers', 'pants'], ['ski', 'Ski & snow pants', 'pants'], ['baselegs', 'Base layers', 'pants'], ['shapewear', 'Shapewear', 'shorts']] },
+  { k: 'dress', label: 'Dresses', one: 'dress', subs: [['mini', 'Mini dresses', 'dress'], ['corset', 'Corset dresses', 'dress'], ['lacy', 'Lace & eyelet', 'dress'], ['tailored', 'Blazer & collared', 'dress'], ['knitdress', 'Knit & long-sleeve', 'dress'], ['halter', 'Halter & strappy', 'dress'], ['midi', 'Midi & maxi', 'dress'], ['jumpsuit', 'Jumpsuits & sets', 'dress']] },
   { k: 'outer', label: 'Outerwear', one: 'layer', subs: [['jacket', 'Jackets', 'jacket'], ['blazer', 'Blazers', 'jacket'], ['coat', 'Coats & trenches', 'coat'], ['puffer', 'Puffers', 'coat'], ['cardigan', 'Cardigans', 'jacket']] },
   { k: 'shoes', label: 'Shoes', one: 'pair of shoes', subs: [['sneakers', 'Sneakers', 'sneaker'], ['ankle', 'Ankle boots', 'boot'], ['kneehigh', 'Knee-high boots', 'tallboot'], ['snow', 'Snow boots', 'snowboot'], ['heels', 'Heels', 'heel'], ['flats', 'Flats & loafers', 'flat'], ['sandals', 'Sandals', 'heel']] },
   { k: 'bag', label: 'Bags', one: 'bag', subs: [['tote', 'Totes', 'tote'], ['crossbody', 'Crossbody & shoulder', 'cross'], ['backpack', 'Backpacks', 'tote'], ['clutch', 'Clutches', 'cross']] },
@@ -322,6 +322,12 @@ const card = it => `<button type="button" class="card${it.laundry ? ' inwash' : 
   <span class="nm">${esc(it.name)}</span>
   <span class="sub"><i class="dot" style="--c:${safeHex(it.color)}"></i><span class="t">${esc(subLabel(it) || colorName(it.color))} · ${wornText(it)}</span></span>
 </button>`;
+// One section's pieces split by kind (sub-section), in the order the section lists its kinds; pieces with no kind go last.
+function kindGroups(cat, list) {
+  return [...subsFor(cat), { k: '-', l: 'Other' }]
+    .map(s => ({ ...s, list: list.filter(i => (i.sub || '-') === s.k) }))
+    .filter(g => g.list.length);
+}
 const ghost = (cat, sub = '', label = '') => `<button type="button" class="card ghost-card" data-add="${cat}" data-sub="${esc(sub)}"><span class="pic"><span>${I.plus}${esc(label || 'Add ' + catOf(cat).one)}</span></span></button>`;
 const ocard = (o, attr = 'data-outfit') => `<button type="button" class="ocard" ${attr}="${esc(o.id)}">${collage(o.parts)}
   <span class="nm">${o.fav ? `<span class="fav-in">${I.heartFill}</span> ` : ''}${esc(o.name)}</span>
@@ -587,10 +593,13 @@ function renderCloset() {
   if (cl.cat === 'all') {
     html(body, starterHTML() + todayHTML() + CATS.map(c => {
       const list = sorted(all.filter(i => i.cat === c.k));
-      const subs = [...new Set(list.map(subLabel).filter(Boolean))].slice(0, 3).join(', ');
+      const groups = kindGroups(c.k, list);
+      const flat = groups.length < 2 && (!groups[0] || groups[0].k === '-');
       return `<section>
-        <button type="button" class="shelf-h" data-cat="${c.k}"><h3>${c.label}</h3><span class="count">${list.length ? plural(list.length, 'piece') + (subs ? ' · ' + esc(subs) : '') : 'Empty'}</span>${list.length ? '<span class="more">See all</span>' : ''}</button>
-        <div class="shelf">${list.map(card).join('')}${ghost(c.k)}</div>
+        <button type="button" class="shelf-h" data-cat="${c.k}"><h3>${c.label}</h3><span class="count">${list.length ? plural(list.length, 'piece') + (groups.length > 1 ? ' · ' + plural(groups.length, 'kind') : '') : 'Empty'}</span>${list.length ? '<span class="more">See all</span>' : ''}</button>
+        <div class="shelf${flat ? '' : ' kinds'}">${flat ? list.map(card).join('') + ghost(c.k)
+          : groups.map(g => `<div class="kgroup" style="--n:${g.list.length}"><button type="button" class="klab" data-kcat="${c.k}" data-ksub="${esc(g.k)}"><span>${esc(g.l)}&nbsp;<small>${g.list.length}</small></span></button>${g.list.map(card).join('')}</div>`).join('')
+            + `<div class="kgroup" style="--n:1"><span class="klab" aria-hidden="true"></span>${ghost(c.k)}</div>`}</div>
       </section>`;
     }).join(''));
     return;
@@ -608,9 +617,7 @@ function renderCloset() {
     html(body, `<div class="grid">${ghost(cl.cat)}</div><p class="hint" style="margin-top:12px">No ${c.label.toLowerCase()} yet. Add your first one, and pick a sub-section so it lands on the right shelf.</p>`);
     return;
   }
-  const groups = [...subsFor(cl.cat), { k: '-', l: 'Other' }]
-    .map(s => ({ ...s, list: sorted(inCat.filter(i => (i.sub || '-') === s.k)) }))
-    .filter(g => g.list.length);
+  const groups = kindGroups(cl.cat, sorted(inCat));
   html(body, groups.map(g => `<h3 class="subh">${esc(g.l)} <small>${g.list.length}</small></h3><div class="grid">${g.list.map(card).join('')}</div>`).join('')
     + `<h3 class="subh">Add more</h3><div class="grid">${ghost(cl.cat)}</div>`);
 }
@@ -743,9 +750,9 @@ function deleteItem(id) {
 const baseItem = () => ({ id: uid('i'), name: '', cat: 'top', sub: '', color: '#1f2c4c', pattern: 'solid', seasons: [], brand: '', price: null, notes: '', fav: false, img: null, cut: false, wears: 0, lastWorn: null, created: Date.now() });
 // What a piece is called when its name is left blank, e.g. "Navy jeans", "Black knee-high boots".
 const ONE = {
-  tee: 'T-shirt', shirt: 'shirt', knit: 'sweater', tank: 'tank top', hoodie: 'hoodie', longsleeve: 'long-sleeve top',
-  jeans: 'jeans', trousers: 'trousers', skirt: 'skirt', shorts: 'shorts', leggings: 'leggings',
-  mini: 'mini dress', midi: 'midi dress', jumpsuit: 'jumpsuit',
+  tee: 'T-shirt', shirt: 'shirt', knit: 'sweater', tank: 'tank top', hoodie: 'hoodie', longsleeve: 'long-sleeve top', zip: 'zip-up', base: 'base layer',
+  jeans: 'jeans', trousers: 'trousers', skirt: 'skirt', shorts: 'shorts', leggings: 'leggings', ski: 'ski pants', baselegs: 'base layer leggings', shapewear: 'shapewear',
+  mini: 'mini dress', midi: 'midi dress', jumpsuit: 'jumpsuit', corset: 'corset dress', lacy: 'lace dress', tailored: 'tailored dress', knitdress: 'knit dress', halter: 'halter dress',
   jacket: 'jacket', blazer: 'blazer', coat: 'coat', puffer: 'puffer jacket', cardigan: 'cardigan',
   sneakers: 'sneakers', ankle: 'ankle boots', kneehigh: 'knee-high boots', snow: 'snow boots', heels: 'heels', flats: 'flats', sandals: 'sandals',
   tote: 'tote bag', crossbody: 'crossbody bag', backpack: 'backpack', clutch: 'clutch',
@@ -1509,6 +1516,20 @@ async function moveOldJewelry() {
   }
   render();
 }
+// Pieces you sent earlier may since have been given a finer kind (say, Corset dresses instead of Mini dresses).
+// Move them over, unless you changed the kind yourself since.
+async function refreshStarterKinds() {
+  if (!starter) return;
+  if (!(await ready())) return;
+  let n = 0;
+  for (const s of starter.items) {
+    const it = S.items.get(s.id);
+    if (!it || !s.was || it.cat !== s.cat || it.sub === s.sub || (it.sub || '') !== s.was) continue;
+    save('items', { ...it, sub: s.sub });
+    n++;
+  }
+  if (n) render();
+}
 async function seedBody() {
   if (!bodySeed || S.prefs.has('body') || ls.get('bodySeeded', false)) return;
   if (!(await ready())) return;
@@ -2270,6 +2291,8 @@ function wire() {
 
   $('#v-closet').addEventListener('click', e => {
     const t = e.target;
+    const kl = t.closest('[data-kcat]');
+    if (kl) { cl.cat = kl.dataset.kcat; cl.sub = kl.dataset.ksub; cl.fav = false; cl.wish = false; cl.wash = false; renderCloset(); $('#main').scrollTop = 0; return; }
     const c = t.closest('[data-cat]');
     if (c) { cl.cat = c.dataset.cat; cl.sub = 'all'; cl.fav = false; cl.wish = false; cl.wash = false; renderCloset(); if (c.classList.contains('shelf-h')) $('#main').scrollTop = 0; return; }
     const pl = t.closest('[data-place]');
@@ -2435,6 +2458,7 @@ async function boot() {
   setTimeout(() => sp.remove(), 400);
   seedBody();
   moveOldJewelry();
+  refreshStarterKinds();
   getAI().then(x => { if (x && !aiOff) { aiOK = true; render(); } });
   if ('serviceWorker' in navigator && !window.claude && window.top === window && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
