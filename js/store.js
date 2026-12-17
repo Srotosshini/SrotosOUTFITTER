@@ -106,8 +106,9 @@ const Store = (() => {
     };
   }
 
-  // The hosted viewer's API, when the page runs inside it.
-  const host = () => window.claude;
+  // The hosted viewer's API, when the page runs inside it. Only the hosted copy sets this (its own js/host.js);
+  // on any other web host it stays undefined and the closet is kept in the browser.
+  const host = () => window.outfitterHost;
 
   // Pick the backend. Inside a hosting frame, wait (bounded) for the account storage.
   async function open() {
