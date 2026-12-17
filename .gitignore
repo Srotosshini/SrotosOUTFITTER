@@ -1,4 +1,4 @@
-# Personal photos stay out of the public repo; they are published only to the private Claude artifact.
+# Personal photos stay out of the public repo; they are published only to the private hosted version and, encrypted, to docs/vault.bin.
 mine/
 private/
 node_modules/

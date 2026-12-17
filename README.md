@@ -10,8 +10,8 @@ A phone-friendly wardrobe organizer. Photograph your clothes, sort them into sec
 - **Today**: the closet opens with today's outfit, so you can log it with **I wore it**, pick one, or mix one in a tap. Logging the same piece or outfit twice in a day is blocked.
 - **Mix**: one swipeable row per layer (layer, top or dress, bottom, shoes, plus bag and extra if you turn them on). Each row shows the name of the piece in the middle. Lock a row to keep it while **Shuffle** changes the rest. A one-time tip explains swiping and locking, and saving a look you already have points you to the existing outfit. Shuffle prefers combinations whose colors and seasons go together, and picking a dress folds the bottom row away.
 - **With me / At home**: the biggest split in the closet. Each piece is either with you (on a trip) or at home. The three tabs at the top of the closet show **With me**, **At home** or **Everything**, and Mix, its shuffle and the **Wearable with me** chip in Outfits follow the same choice. **Pack** opens a grid of every piece: tap what's in your suitcase. One piece can be moved from its own page, and new pieces land where you're looking.
-- **Style me**: when the page runs inside Claude, a **Style me** button (in Mix, on today's strip, and on each piece as **Ask the stylist**) asks Claude for up to three looks from what's where you are, for an occasion and the weather, with a note if you like. Each look can be worn today, saved, or opened in Mix. Outside Claude these buttons stay hidden.
-- **Photo auto-fill**: inside Claude, a new photo is read by Claude, which fills in the section, type, color, seasons and a name. Anything you've already changed by hand stays as it is. A batch of photos is sorted the same way, one by one.
+- **Style me**: in the hosted version, a **Style me** button (in Mix, on today's strip, and on each piece as **Ask the stylist**) asks an AI stylist for up to three looks from what's where you are, for an occasion and the weather, with a note if you like. Each look can be worn today, saved, or opened in Mix. Elsewhere these buttons stay hidden.
+- **Photo auto-fill**: in the hosted version, a new photo is read by the AI, which fills in the section, type, color, seasons and a name. Anything you've already changed by hand stays as it is. A batch of photos is sorted the same way, one by one.
 - **Laundry**: mark a piece **In the wash** from its page. It stays in the closet, dimmed, under an **In the wash** chip, and Shuffle and the stylist skip it until you tap **It's clean** or **All clean**.
 - **Jewelry**: its own section, with earrings, necklaces, bracelets, rings and watches, and its own optional row in Mix. On the figure, earrings hang from the ears, necklaces from the neck, and bracelets, watches and rings go on the free hand. Accessories now include gloves (worn on both hands), socks and tights (on both legs, under shoes) and goggles alongside sunglasses, and hats sit on the head.
 - **On me**: switch Mix from **Rows** to **On me** to see the outfit on a front-view figure drawn from your measurements (**Settings › My body & figure**). Clothes are fitted to the figure: each piece is sized from its shoulders or waistband, widened row by row to wrap the body, and sleeves are moved out to follow the arms. Anything you leave blank is estimated from the rest. **Save as picture** makes a PNG of the outfit on the figure with its name and the date.
@@ -28,7 +28,7 @@ A phone-friendly wardrobe organizer. Photograph your clothes, sort them into sec
 ## Where your data lives
 
 - On a normal web host, the closet is stored in the browser with IndexedDB, so it stays on that phone or computer. Use **Settings › Export a backup** to move it or keep it safe.
-- When the page runs as a Claude artifact, each person's closet is saved privately to their Claude account, so it is the same on phone and laptop.
+- In the hosted version, each person's closet is saved privately to their account, so it is the same on phone and laptop.
 - On the password-locked copy (below), the closet is kept in the browser of each phone that opens it, like any normal web host.
 
 ## Password-locked copy
@@ -37,7 +37,7 @@ A phone-friendly wardrobe organizer. Photograph your clothes, sort them into sec
 
 - Capitals, spaces and hyphens don't matter when typing the password.
 - **Keep this phone unlocked** remembers the key on that phone. **Settings › Password-locked** has **Lock now** and **Lock & erase from this phone** (for a friend's phone). Opening the address with `?lock` at the end also locks it.
-- Each phone keeps its own closet: move pieces between phones with **Export a backup** and **Import a backup**. **Style me** and photo auto-fill need Claude, so they stay hidden here.
+- Each phone keeps its own closet: move pieces between phones with **Export a backup** and **Import a backup**. **Style me** and photo auto-fill only work in the hosted version, so they stay hidden here.
 
 To rebuild it after changing the app or `mine/` (the password is never stored in the repository):
 
@@ -71,9 +71,9 @@ To put it online for free with GitHub Pages: in the repository, open **Settings 
 | `js/body.js` | The figure drawn from measurements, and fitting clothes onto it |
 | `js/shapes.js` | Drawn garments for pieces without photos |
 | `js/imaging.js` | Background removal, trimming and color picking |
-| `js/store.js` | Saving: browser storage, or Claude account storage |
+| `js/store.js` | Saving: browser storage, or account storage in the hosted version |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Install to home screen and offline use |
 | `tools/build-locked-site.mjs`, `tools/locked/gate.html` | Builds the password-locked copy in `docs/` |
 | `docs/` | The password-locked copy: unlock page and encrypted vault |
 
-Personal photos and measurements used to pre-fill a closet live in `mine/`, which is git-ignored so they never land in this public repository. Measurements entered in the app are saved with the rest of the closet (in your Claude account or this browser), never in the code.
+Personal photos and measurements used to pre-fill a closet live in `mine/`, which is git-ignored so they never land in this public repository. Measurements entered in the app are saved with the rest of the closet (in your account or this browser), never in the code.

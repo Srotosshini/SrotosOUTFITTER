@@ -1,5 +1,5 @@
 /* Where the closet is kept.
-   - cloud: when the page runs as a Claude artifact, each person's closet is saved
+   - cloud: when the page runs in the hosted viewer, each person's closet is saved
      privately to their account (db) and photos go to artifact assets.
    - local: anywhere else, IndexedDB in this browser.
    - memory: last resort when the browser allows no storage at all. */
@@ -70,7 +70,7 @@ const Store = (() => {
     };
   }
 
-  /* ---------- Claude artifact storage ---------- */
+  /* ---------- hosted account storage ---------- */
   function cloud(db, assets, uid) {
     // data/users/<id> is this person's private collection; "closet" is a doc in it,
     // and items / outfits / plan are its subcollections.
@@ -106,12 +106,15 @@ const Store = (() => {
     };
   }
 
-  // Pick the backend. Inside Claude, wait (bounded) for the account storage.
+  // The hosted viewer's API, when the page runs inside it.
+  const host = () => window.claude;
+
+  // Pick the backend. Inside a hosting frame, wait (bounded) for the account storage.
   async function open() {
-    let c = window.claude;
-    if (!c && /claude/i.test(location.hostname)) {
-      for (let i = 0; i < 20 && !window.claude; i++) await new Promise(r => setTimeout(r, 100));
-      c = window.claude;
+    let c = host();
+    if (!c && window.top !== window) {
+      for (let i = 0; i < 20 && !host(); i++) await new Promise(r => setTimeout(r, 100));
+      c = host();
     }
     let note = '';
     if (c && typeof c.use === 'function') {
@@ -131,5 +134,5 @@ const Store = (() => {
     try { return Object.assign(await local(), { note }); } catch (e) { return Object.assign(memory(), { note: note || 'no-storage' }); }
   }
 
-  return { open, KINDS };
+  return { open, host, KINDS };
 })();

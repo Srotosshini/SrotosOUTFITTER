@@ -782,7 +782,7 @@ html[data-type="scrapbook"] {
 .washlead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
 .washlead .hint { margin: 0; }
 
-/* ================= asking Claude ================= */
+/* ================= the AI stylist ================= */
 .wait.sm { display: inline-block; width: 16px; height: 16px; border-width: 2.5px; vertical-align: -3px; }
 .btn .wait.sm { border-color: currentColor; border-right-color: transparent; }
 .mixacts.ai { grid-template-columns: 1fr 1fr 1fr; gap: 8px; }

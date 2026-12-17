@@ -168,7 +168,7 @@ function undoable(msg, fn, afterwards) {
   }, () => { if (!undone && afterwards) afterwards(); });
 }
 
-/* account sync (Claude artifact) */
+/* account sync (hosted version) */
 const remote = {}, seen = new Set(), solid = new Set();
 let confirmed = false, bootWait = null;
 function onRemote(kind, list, fromCache) {
@@ -772,7 +772,7 @@ function openItemForm(existing, preset = {}) {
   if (!existing && (place === 'with' || (place === 'all' && ls.get('lastWhere', 'home') === 'with'))) f.withMe = true;
   let photo = null, dropPhoto = false, colorTouched = !!existing, dirty = false;
   let aiName = '', aiCtl = null;
-  const touched = new Set(); // fields changed by hand, which Claude's auto-fill leaves alone
+  const touched = new Set(); // fields changed by hand, which auto-fill leaves alone
   const canPhoto = store.photos;
   const extras = !!(existing && ((existing.seasons || []).length || existing.brand || existing.price != null || existing.notes || (existing.pattern && existing.pattern !== 'solid')));
   const d = sheet(`${head(existing ? 'Edit piece' : 'Add a piece')}
@@ -936,14 +936,14 @@ function openItemForm(existing, preset = {}) {
       if (aiOK && !existing) autoFill();
     } catch (err) { q('#phint').textContent = err.message || 'That photo couldn’t be opened.'; }
   }
-  // Claude looks at the photo and fills in what it can: section, sub-section, color, name, pattern, seasons.
+  // The AI looks at the photo and fills in what it can: section, sub-section, color, name, pattern, seasons.
   // Anything changed by hand stays as it is.
   async function autoFill() {
     if (aiCtl) aiCtl.abort();
     if (!(await aiImages())) return;
     const ctl = aiCtl = new AbortController();
     const box = q('#aifill');
-    box.hidden = false; box.innerHTML = `<span class="wait sm" aria-hidden="true"></span> Claude is looking at your photo…`;
+    box.hidden = false; box.innerHTML = `<span class="wait sm" aria-hidden="true"></span> Looking at your photo…`;
     let r = null, err = '';
     try { r = await readPhoto(photo.cut ? photo.out : photo.orig, ctl.signal); } catch (e) { err = aiFail(e); }
     if (ctl !== aiCtl || !d.open || !photo) return;
@@ -958,7 +958,7 @@ function openItemForm(existing, preset = {}) {
     }
     if (!touched.has('sub') && r.sub && r.cat === f.cat && f.sub !== r.sub) { f.sub = r.sub; got.push('type'); }
     renderSubs();
-    if (!colorTouched && r.color && colorName(f.color) !== colorName(r.color)) { setColor(r.color); q('#cname').textContent = colorName(f.color) + ' · Claude’s pick'; got.push('color'); }
+    if (!colorTouched && r.color && colorName(f.color) !== colorName(r.color)) { setColor(r.color); q('#cname').textContent = colorName(f.color) + ' · AI pick'; got.push('color'); }
     if (!touched.has('pattern') && r.pattern) { f.pattern = r.pattern; for (const x of $$('input[name=fpat]', d)) x.checked = x.value === r.pattern; }
     if (!touched.has('seasons') && r.seasons.length && !$$('input[name=fsea]:checked', d).length) {
       for (const x of $$('input[name=fsea]', d)) x.checked = r.seasons.includes(x.value);
@@ -966,7 +966,7 @@ function openItemForm(existing, preset = {}) {
     }
     if (r.name) { aiName = r.name; got.push('name'); }
     nameHint(); preview();
-    box.innerHTML = got.length ? `${I.spark} Claude filled in the ${esc(got.length > 1 ? got.slice(0, -1).join(', ') + ' and ' + got[got.length - 1] : got[0])}. Change anything that’s off.` : `${I.spark} Claude agrees with what’s here.`;
+    box.innerHTML = got.length ? `${I.spark} Filled in the ${esc(got.length > 1 ? got.slice(0, -1).join(', ') + ' and ' + got[got.length - 1] : got[0])}. Change anything that’s off.` : `${I.spark} What’s here already looks right.`;
   }
 
   q('form').addEventListener('submit', e => { e.preventDefault(); saveForm(false); });
@@ -1122,14 +1122,14 @@ function openBatch(files, preset = {}) {
       status();
     }
     $('#bstat').textContent = 'Check each section, then add them. Names are optional.';
-    // Claude names and sorts each photo, one at a time, unless you've already picked its section.
+    // The AI names and sorts each photo, one at a time, unless you've already picked its section.
     if (!aiOK || !(await aiImages())) return;
     let k = 0;
     const todo = live().filter(r => r.ready && !r.mine);
     for (const r of todo) {
       if (!d.open || saved || busy) return;
       if (r.gone || r.mine) continue;
-      $('#bstat').textContent = `Claude is sorting photo ${++k} of ${todo.length}…`;
+      $('#bstat').textContent = `Sorting photo ${++k} of ${todo.length}…`;
       let res = null;
       try { res = await readPhoto(r.out, null); } catch (e) {
         const m = aiFail(e);
@@ -1144,7 +1144,7 @@ function openBatch(files, preset = {}) {
       $('.bcat', re).value = r.cat; html($('.bsub', re), subOpts(r)); hint(r);
       re.classList.add('aidone');
     }
-    if (d.open) $('#bstat').textContent = 'Claude sorted these. Check each one, then add them. Names are optional.';
+    if (d.open) $('#bstat').textContent = 'Sorted for you. Check each one, then add them. Names are optional.';
   })();
   async function addAll() {
     const todo = live();
@@ -1654,14 +1654,14 @@ function openSaveMix() {
   $('[data-new]', d)?.addEventListener('click', () => finish(true));
 }
 
-/* ================= ask Claude: the stylist and photo auto-fill =================
-   Both use the page's "sample" capability. It resolves to null outside Claude (a plain browser),
+/* ================= the AI stylist and photo auto-fill =================
+   Both use the page's "sample" capability. It resolves to null outside the hosted version (a plain browser),
    so every AI button stays hidden until it is known to work. The first call asks the viewer for consent,
    so calls only ever start from a tap. */
 let ai = null, aiOK = false, aiOff = false;
 async function getAI() {
   if (ai || aiOff) return ai;
-  const c = window.claude;
+  const c = Store.host();
   if (!c || typeof c.use !== 'function') return null;
   try { ai = await c.use('sample'); } catch (e) { ai = null; }
   return ai;
@@ -1674,13 +1674,13 @@ async function aiImages() {
 // One message for every way a call can fail. "not_granted" hides the AI buttons for this visit.
 function aiFail(e) {
   const code = e && e.code;
-  if (code === 'not_granted') { aiOff = true; aiOK = false; ai = null; render(); return 'Asking Claude isn’t allowed here, so those buttons are hidden for now.'; }
-  if (code === 'rate_limited') return 'Claude is busy right now. Try again in a minute.';
+  if (code === 'not_granted') { aiOff = true; aiOK = false; ai = null; render(); return 'The stylist isn’t allowed here, so those buttons are hidden for now.'; }
+  if (code === 'rate_limited') return 'The stylist is busy right now. Try again in a minute.';
   if (e && e.name === 'AbortError') return '';
-  return 'Claude couldn’t answer this time. Try again.';
+  return 'The stylist couldn’t answer this time. Try again.';
 }
 const plainText = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n) : '');
-// A small JPEG on white for Claude to look at: the cut-out if there is one, else the photo.
+// A small JPEG on white for the AI to look at: the cut-out if there is one, else the photo.
 function aiBlob(canvas) {
   const s = Math.min(1, 512 / Math.max(canvas.width, canvas.height));
   const c = document.createElement('canvas');
@@ -1692,7 +1692,7 @@ function aiBlob(canvas) {
 }
 
 /* ---------- photo auto-fill ---------- */
-// Ask Claude what a photo shows. Resolves to { cat, sub, name, color, pattern, seasons } with only valid values, or null.
+// Ask the AI what a photo shows. Resolves to { cat, sub, name, color, pattern, seasons } with only valid values, or null.
 async function readPhoto(canvas, signal) {
   const s = await getAI();
   if (!s || !(await aiImages())) return null;
@@ -1732,7 +1732,7 @@ function openStylist(opts = {}) {
   const wx0 = WEATHER.some(w => w[0] === st.wx) ? st.wx : ({ winter: 'cold', summer: 'warm' })[seasonNow()] || 'mild';
   const from = place === 'with' ? 'what’s with you' : place === 'home' ? 'what’s at home' : 'your closet';
   let ctrl = null, busy = false;
-  const d = sheet(`${head(`${I.spark} Style me`, `<p class="small" style="margin:2px 0 0">Claude puts together looks from ${from}. Pieces in the wash are left out.</p>`)}
+  const d = sheet(`${head(`${I.spark} Style me`, `<p class="small" style="margin:2px 0 0">The stylist puts together looks from ${from}. Pieces in the wash are left out.</p>`)}
     <div class="form">
       <fieldset class="fld"><legend>Where to?</legend><div class="chips wrap">${STYLE_OCC.map(([k, l]) => `<label class="chip"><input type="radio" name="socc" value="${k}"${k === occ0 ? ' checked' : ''}>${l}</label>`).join('')}</div></fieldset>
       <fieldset class="fld"><legend>Weather</legend><div class="chips wrap">${WEATHER.map(([k, l]) => `<label class="chip"><input type="radio" name="swx" value="${k}"${k === wx0 ? ' checked' : ''}>${l}</label>`).join('')}</div></fieldset>
@@ -1779,10 +1779,10 @@ function openStylist(opts = {}) {
       return;
     }
     const s = await getAI();
-    if (!s) { res.innerHTML = '<p class="hint">Claude isn’t available on this page right now.</p>'; return; }
+    if (!s) { res.innerHTML = '<p class="hint">The stylist isn’t available on this page right now.</p>'; return; }
     busy = true;
     const btn = $('#sgo', d);
-    btn.disabled = true; btn.innerHTML = `<span class="wait sm" aria-hidden="true"></span> Claude is putting looks together…`;
+    btn.disabled = true; btn.innerHTML = `<span class="wait sm" aria-hidden="true"></span> Putting looks together…`;
     res.innerHTML = '';
     ctrl = new AbortController();
     const list = pool.slice(0, 160).map(i => ({
@@ -1803,7 +1803,7 @@ ${JSON.stringify(list)}`;
     busy = false; ctrl = null;
     if (!d.open) return;
     btn.disabled = false; btn.innerHTML = `${I.spark} Try again`;
-    if (err || !r) { res.innerHTML = `<p class="hint">${esc(err || 'Claude couldn’t answer this time. Try again.')}</p>`; return; }
+    if (err || !r) { res.innerHTML = `<p class="hint">${esc(err || 'The stylist couldn’t answer this time. Try again.')}</p>`; return; }
     const ok = new Set(pool.map(i => i.id));
     const seenLooks = new Set();
     const looks = (Array.isArray(r.looks) ? r.looks : []).map(l => {
@@ -1822,7 +1822,7 @@ ${JSON.stringify(list)}`;
       seenLooks.add(key);
       return { parts, name: plainText(l.name, 50) || autoOutfitName(parts), why: plainText(l.why, 200), occ: occL[2] };
     }).filter(Boolean).slice(0, 3);
-    if (!looks.length) { res.innerHTML = '<p class="hint">Claude’s picks didn’t match your pieces this time. Try again.</p>'; return; }
+    if (!looks.length) { res.innerHTML = '<p class="hint">The stylist’s picks didn’t match your pieces this time. Try again.</p>'; return; }
     d._looks = looks;
     const tip = plainText(r.tip, 160);
     res.innerHTML = `${tip ? `<p class="stip">${I.spark} ${esc(tip)}</p>` : ''}<div class="looks">${looks.map((l, i) => `<article class="look">
@@ -2233,7 +2233,7 @@ async function wipeAll() {
 }
 function openSettings() {
   const where = store.kind === 'cloud'
-    ? ['Saved to your Claude account', 'Private to you. Open this page on your phone or laptop and your closet is there.']
+    ? ['Saved to your account', 'Private to you. Open this page on your phone or laptop and your closet is there.']
     : store.kind === 'local'
       ? ['Saved in this browser', 'It stays on this device. Export a backup to move it or keep it safe.']
       : ['Not being saved', 'This browser is blocking storage, so export a backup before you close the page.'];
@@ -2295,7 +2295,7 @@ function openHelp() {
     [I.mix, 'Mix outfits', 'Swipe each row on the blue mat. Tap the lock to keep a piece, then Shuffle the rest for ideas. Turn rows like Bag or Extra on and off above the mat. Save the looks you like.'],
     [I.case, 'With me or at home', 'Traveling? Tap Pack on the closet page and pick what’s in your suitcase. The switch at the top shows what’s with you, and Mix only uses those pieces. Switch to Everything any time.'],
     [I.cal, 'Plan and log', 'Put outfits on days in Plan. Tap “I wore it” on the closet page, and Insights shows what you wear most and what’s waiting.'],
-    [I.down, 'Keep it safe', store.kind === 'cloud' ? 'Your closet is saved to your Claude account, so it’s on your phone and laptop. Export a backup any time from Settings.' : 'Your closet is saved in this browser. Export a backup from Settings to keep it safe or move it.'],
+    [I.down, 'Keep it safe', store.kind === 'cloud' ? 'Your closet is saved to your account, so it’s on your phone and laptop. Export a backup any time from Settings.' : 'Your closet is saved in this browser. Export a backup from Settings to keep it safe or move it.'],
   ];
   const d = sheet(`${head('How it works')}
     <ol class="steps">${steps.map(([ic, t, p]) => `<li><span>${ic}</span><div><h4>${t}</h4><p>${p}</p></div></li>`).join('')}</ol>
@@ -2467,7 +2467,7 @@ async function boot() {
       for (const k of Store.KINDS) S[k] = new Map((d[k] || []).map(o => [o.id, o]));
     } catch (e) { console.error(e); }
     if (store.kind === 'memory') note('This browser isn’t letting the page save. Export a backup from Settings before you close it.');
-    else if (store.note === 'signed-out') note('Sign in to Claude to keep your closet in your account. For now it’s saved in this browser.');
+    else if (store.note === 'signed-out') note('Sign in to keep your closet in your account. For now it’s saved in this browser.');
   }
   [starter, bodySeed] = await Promise.all([loadStarter(), loadBodySeed()]);
   booted = true;
@@ -2479,7 +2479,7 @@ async function boot() {
   moveOldJewelry();
   refreshStarterKinds();
   getAI().then(x => { if (x && !aiOff) { aiOK = true; render(); } });
-  if ('serviceWorker' in navigator && !window.claude && window.top === window && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  if ('serviceWorker' in navigator && !Store.host() && window.top === window && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 }
