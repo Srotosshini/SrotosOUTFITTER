@@ -52,6 +52,7 @@ const I = {
   up: '<svg viewBox="0 0 24 24"><path d="M12 20V8M6 13l6-6 6 6M5 4h14"/></svg>',
   case: '<svg viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M9 8V5h6v3M9 12v4M15 12v4"/></svg>',
   home: '<svg viewBox="0 0 24 24"><path d="M4 11.5 12 4.5l8 7M6.5 9.5V20h11V9.5M10 20v-5h4v5"/></svg>',
+  wash: '<svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="13" r="4.5"/><path d="M7 6.5h2"/></svg>',
   grid: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>',
 };
 
@@ -315,8 +316,8 @@ function ask(title, text, ok, danger = false) {
     $('[data-ok]', d).onclick = () => { answer = true; d.close(); };
   });
 }
-const card = it => `<button type="button" class="card" data-item="${esc(it.id)}">
-  <span class="pic">${pic(it)}${it.fav ? `<span class="fav">${I.heartFill}</span>` : ''}${it.wish ? '<span class="wishtag">Wishlist</span>' : it.withMe && place === 'all' ? `<span class="withtag" title="With me">${I.case}</span>` : ''}</span>
+const card = it => `<button type="button" class="card${it.laundry ? ' inwash' : ''}" data-item="${esc(it.id)}">
+  <span class="pic">${pic(it)}${it.fav ? `<span class="fav">${I.heartFill}</span>` : ''}${it.wish ? '<span class="wishtag">Wishlist</span>' : it.withMe && place === 'all' ? `<span class="withtag" title="With me">${I.case}</span>` : ''}${it.laundry ? `<span class="washtag">${I.wash} In the wash</span>` : ''}</span>
   <span class="nm">${esc(it.name)}</span>
   <span class="sub"><i class="dot" style="--c:${safeHex(it.color)}"></i><span class="t">${esc(subLabel(it) || colorName(it.color))} · ${wornText(it)}</span></span>
 </button>`;
@@ -351,7 +352,7 @@ function render() {
 }
 
 /* ================= closet ================= */
-const cl = { cat: 'all', sub: 'all', q: '', sort: ls.get('sort', 'new'), fav: false, wish: false, f: { colors: [], seasons: [], unworn: false } };
+const cl = { cat: 'all', sub: 'all', q: '', sort: ls.get('sort', 'new'), fav: false, wish: false, wash: false, f: { colors: [], seasons: [], unworn: false } };
 // Closet filters (color, season, not worn lately). Pieces with no seasons set count as all-season.
 const filtering = () => !!(cl.f.colors.length || cl.f.seasons.length || cl.f.unworn);
 const passes = (it, f = cl.f) => (!f.colors.length || f.colors.includes(colorName(it.color)))
@@ -444,7 +445,7 @@ function sorted(list) {
   return list.sort(f);
 }
 function matches(it, q) {
-  const hay = [it.name, it.brand, colorName(it.color), catOf(it.cat).label, subLabel(it), (it.seasons || []).join(' '), it.notes, it.pattern, it.wish ? 'wishlist' : it.withMe ? 'with me packed travel' : 'at home'].join(' ').toLowerCase();
+  const hay = [it.name, it.brand, colorName(it.color), catOf(it.cat).label, subLabel(it), (it.seasons || []).join(' '), it.notes, it.pattern, it.wish ? 'wishlist' : it.withMe ? 'with me packed travel' : 'at home', it.laundry ? 'laundry wash dirty' : ''].join(' ').toLowerCase();
   return q.split(/\s+/).every(w => hay.includes(w));
 }
 const countBy = (list, f) => list.reduce((m, x) => { const k = f(x); m[k] = (m[k] || 0) + 1; return m; }, {});
@@ -493,7 +494,9 @@ function todayHTML() {
     act = e.worn ? '' : `<button type="button" class="btn coral sm" data-today="wear">${I.check} I wore it</button>`;
   } else {
     txt = `<b>What are you wearing?</b><span>Nothing planned yet</span>`;
-    act = S.outfits.size
+    act = aiOK && owned().length > 2
+      ? `<button type="button" class="btn soft sm" data-today="style">${I.spark} Style me</button>`
+      : S.outfits.size
       ? `<button type="button" class="btn soft sm" data-today="pick">Pick an outfit</button>`
       : `<button type="button" class="btn soft sm" data-today="mix">${I.mix} Mix one</button>`;
   }
@@ -516,11 +519,14 @@ function renderCloset() {
   $('#closet-count').textContent = cl.wish ? '' : all.length ? plural(all.length, 'piece') + (place === 'with' ? ' with you' : place === 'home' ? ' at home' : '') : '';
   const counts = countBy(all, i => i.cat);
   const favN = all.filter(i => i.fav).length;
-  const plain = !cl.fav && !cl.wish;
+  const washN = all.filter(i => i.laundry).length;
+  if (!washN) cl.wash = false;
+  const plain = !cl.fav && !cl.wish && !cl.wash;
   html($('#cat-chips'), [
     chip('data-cat', 'all', 'All', all.length, cl.cat === 'all' && plain),
     ...CATS.map(c => chip('data-cat', c.k, c.label, counts[c.k] || 0, cl.cat === c.k && plain)),
     favN ? `<button type="button" class="chip" data-fav aria-pressed="${cl.fav}">${I.heart} Favorites <small>${favN}</small></button>` : '',
+    washN ? `<button type="button" class="chip" data-wash aria-pressed="${cl.wash}">${I.wash} In the wash <small>${washN}</small></button>` : '',
     everything.length ? `<button type="button" class="chip" data-wish aria-pressed="${cl.wish}">${I.star} Wishlist <small>${wishes.length}</small></button>` : '',
   ].join(''));
   const nf = cl.f.colors.length + cl.f.seasons.length + (cl.f.unworn ? 1 : 0);
@@ -557,9 +563,10 @@ function renderCloset() {
       <div class="acts"><button type="button" class="btn coral" data-act="pack">${I.case} ${w ? 'Choose what’s with me' : 'Unpack'}</button><button type="button" class="btn soft" data-place="all">Show everything</button></div></div>`);
     return;
   }
-  if (cl.q || cl.fav || cl.wish || filtering() || !all.length) {
+  if (cl.q || cl.fav || cl.wish || cl.wash || filtering() || !all.length) {
     let list = cl.wish ? wishes : all;
     if (cl.fav) list = list.filter(i => i.fav);
+    if (cl.wash) list = list.filter(i => i.laundry);
     if (cl.cat !== 'all' && plain) list = list.filter(i => i.cat === cl.cat);
     if (cl.q) list = list.filter(i => matches(i, cl.q));
     list = list.filter(i => passes(i));
@@ -568,7 +575,8 @@ function renderCloset() {
       ...cl.f.seasons.map(x => `<button type="button" class="chip on" data-unf="seasons:${x}">${esc(SEASONS.find(z => z[0] === x)?.[1] || x)} ${I.x}</button>`),
       ...(cl.f.unworn ? [`<button type="button" class="chip on" data-unf="unworn:1">Not worn in a month ${I.x}</button>`] : []),
       '<button type="button" class="linkbtn" data-unf="all">Clear filters</button>'].join('')}</div>` : '';
-    const lead = cl.wish ? `<p class="hint" style="margin:0 0 12px">Pieces you might buy. Tap one to try it on your figure, or tick it off once it’s yours.</p>` : '';
+    const lead = cl.wish ? `<p class="hint" style="margin:0 0 12px">Pieces you might buy. Tap one to try it on your figure, or tick it off once it’s yours.</p>`
+      : cl.wash ? `<div class="washlead"><p class="hint">Shuffle and the stylist skip these until they’re clean.</p><button type="button" class="btn soft sm" data-act="allclean">${I.check} All clean</button></div>` : '';
     html(body, chips + lead + (list.length
       ? `<p class="count" style="margin:0 0 10px">${plural(list.length, cl.q || filtering() ? 'match' : 'piece', cl.q || filtering() ? 'matches' : 'pieces')}</p><div class="grid">${sorted(list).map(card).join('')}${cl.wish ? `<button type="button" class="card ghost-card" data-add="top" data-wishadd><span class="pic"><span>${I.plus}Add to wishlist</span></span></button>` : ''}</div>`
       : `<div class="empty"><h3>Nothing matches</h3><p>${filtering() ? 'Try fewer filters.' : 'Try another word, like a color, brand or season.'}</p></div>`));
@@ -666,7 +674,9 @@ function openItem(id) {
         <div class="acts">
           ${it.wish ? `<button type="button" class="btn coral" data-a="tryon">${I.body} Try it on</button>
           <button type="button" class="btn soft" data-a="bought">${I.bag} I bought it</button>` : `<button type="button" class="btn coral" data-a="style">${I.mix} Style it</button>
-          ${it.lastWorn === today() ? `<button type="button" class="btn soft" disabled>${I.check} Worn today</button>` : `<button type="button" class="btn soft" data-a="wear">${I.check} Wore it today</button>`}`}
+          ${it.lastWorn === today() ? `<button type="button" class="btn soft" disabled>${I.check} Worn today</button>` : `<button type="button" class="btn soft" data-a="wear">${I.check} Wore it today</button>`}
+          <button type="button" class="btn soft" data-a="wash">${it.laundry ? `${I.check} It’s clean` : `${I.wash} In the wash`}</button>`}
+          ${aiOK ? `<button type="button" class="btn soft" data-a="askai">${I.spark} Ask the stylist</button>` : ''}
           <button type="button" class="btn soft" data-a="fav">${favBtn(it.fav)}</button>
           <button type="button" class="btn ghost" data-a="edit">${I.edit} Edit</button>
           <button type="button" class="btn ghost danger" data-a="del">${I.trash} Delete</button>
@@ -689,9 +699,11 @@ function openItem(id) {
       return;
     }
     if (a === 'style') { d.close(); styleWith(cur); }
+    if (a === 'askai') { d.close(); openStylist({ must: id }); }
     if (a === 'tryon') { d.close(); mix.mode = 'me'; ls.set('mixMode', 'me'); styleWith(cur); }
     if (a === 'bought') { d.close(); boughtIt(id); }
     if (a === 'wear') { d.close(); wearItem(id); }
+    if (a === 'wash') { d.close(); setWash([id], !cur.laundry, cur.laundry ? `${cur.name} is clean` : `${cur.name} is in the wash`); }
     if (a === 'edit') { d.close(); openItemForm(cur); }
     if (a === 'del') { d.close(); deleteItem(id); }
     if (a === 'fav') {
@@ -701,6 +713,18 @@ function openItem(id) {
   });
 }
 const whereBtns = it => `<button type="button" data-a="with" aria-pressed="${!!it.withMe}">${I.case} With me</button><button type="button" data-a="home" aria-pressed="${!it.withMe}">${I.home} At home</button>`;
+// Laundry: pieces in the wash stay in the closet but Mix's shuffle and the stylist skip them.
+function setWash(ids, on, msg) {
+  undoable(msg, () => {
+    for (const id of ids) {
+      const it = S.items.get(id);
+      if (!it || !!it.laundry === on) continue;
+      const n = clone(it);
+      if (on) n.laundry = true; else delete n.laundry;
+      save('items', n);
+    }
+  });
+}
 function wearItem(id, date = today()) {
   const it = S.items.get(id);
   if (!it) return;
@@ -737,6 +761,8 @@ function openItemForm(existing, preset = {}) {
   // new pieces land where you're looking: with you, at home, or (on "Everything") wherever the last one went
   if (!existing && (place === 'with' || (place === 'all' && ls.get('lastWhere', 'home') === 'with'))) f.withMe = true;
   let photo = null, dropPhoto = false, colorTouched = !!existing, dirty = false;
+  let aiName = '', aiCtl = null;
+  const touched = new Set(); // fields changed by hand, which Claude's auto-fill leaves alone
   const canPhoto = store.photos;
   const extras = !!(existing && ((existing.seasons || []).length || existing.brand || existing.price != null || existing.notes || (existing.pattern && existing.pattern !== 'solid')));
   const d = sheet(`${head(existing ? 'Edit piece' : 'Add a piece')}
@@ -747,6 +773,7 @@ function openItemForm(existing, preset = {}) {
         <label class="btn soft">${I.camera}<span id="ptxt">${f.img ? 'Change photo' : existing ? 'Add a photo' : 'Take or pick photos'}</span><input type="file" accept="image/*" id="pfile"${existing ? '' : ' multiple'}></label>
         <button type="button" class="btn ghost" id="prm"${f.img ? '' : ' hidden'}>Remove photo</button>
       </div>
+      <p class="aifill" id="aifill" aria-live="polite" hidden></p>
       <div class="cutrow" id="cutrow" hidden>
         <label class="switch"><input type="checkbox" id="pcut" checked> Remove background</label>
         <label class="small" for="pstr">How much to remove</label>
@@ -811,7 +838,7 @@ function openItemForm(existing, preset = {}) {
     preview();
   }
   // The name box shows what the piece will be called if it's left blank.
-  const nameHint = () => { q('#fname').placeholder = autoName(f); };
+  const nameHint = () => { q('#fname').placeholder = aiName || autoName(f); };
   function preview() {
     const pv = q('#pv');
     const hasPhoto = !!photo || (f.img && !dropPhoto);
@@ -844,13 +871,18 @@ function openItemForm(existing, preset = {}) {
     const t = e.target;
     if (t.name === 'fcat') { f.cat = t.value; if (f.sub && !subsFor(f.cat).some(s => s.k === f.sub) && f.sub[0] !== '~') f.sub = ''; renderSubs(); preview(); }
     if (t.name === 'fsub') { f.sub = t.value; preview(); }
-    if (t.name === 'fcat' || t.name === 'fsub' || t.name === 'fcol' || t.id === 'fcustom') nameHint();
+    if (t.name === 'fcat' || t.name === 'fsub' || t.name === 'fcol' || t.id === 'fcustom') { aiName = ''; nameHint(); }
+    if (t.name === 'fcat') touched.add('cat');
+    if (t.name === 'fsub') touched.add('sub');
+    if (t.name === 'fpat') touched.add('pattern');
+    if (t.name === 'fsea') touched.add('seasons');
     if (t.name === 'fpat') { f.pattern = t.value; preview(); }
     if (t.name === 'fcol') { colorTouched = true; setColor(t.value); }
     if (t.id === 'fcustom') { colorTouched = true; setColor(t.value); }
     if (t.id === 'pcut' && photo) { photo.cut = t.checked; q('#pstr').disabled = !t.checked; process(false); }
     if (t.id === 'pstr' && photo) { photo.strength = +t.value; process(false); }
     if (t.id === 'pfile') choose(t);
+    if (t.name === 'fsea' && !aiName) nameHint();
     if (t.name === 'fown') q('#fwhere').hidden = t.value === 'wish';
   });
   d.addEventListener('input', e => {
@@ -889,8 +921,42 @@ function openItemForm(existing, preset = {}) {
       q('#pcut').checked = true; q('#pstr').value = 40; q('#pstr').disabled = false;
       q('#cutrow').hidden = false; q('#prm').hidden = false; q('#ptxt').textContent = 'Change photo';
       process(true);
+      aiName = '';
       nameHint();
+      if (aiOK && !existing) autoFill();
     } catch (err) { q('#phint').textContent = err.message || 'That photo couldn’t be opened.'; }
+  }
+  // Claude looks at the photo and fills in what it can: section, sub-section, color, name, pattern, seasons.
+  // Anything changed by hand stays as it is.
+  async function autoFill() {
+    if (aiCtl) aiCtl.abort();
+    if (!(await aiImages())) return;
+    const ctl = aiCtl = new AbortController();
+    const box = q('#aifill');
+    box.hidden = false; box.innerHTML = `<span class="wait sm" aria-hidden="true"></span> Claude is looking at your photo…`;
+    let r = null, err = '';
+    try { r = await readPhoto(photo.cut ? photo.out : photo.orig, ctl.signal); } catch (e) { err = aiFail(e); }
+    if (ctl !== aiCtl || !d.open || !photo) return;
+    aiCtl = null;
+    if (!r) { box.hidden = !err; box.textContent = err; return; }
+    const got = [];
+    if (!touched.has('cat') && r.cat !== f.cat) {
+      f.cat = r.cat;
+      for (const x of $$('input[name=fcat]', d)) x.checked = x.value === f.cat;
+      if (f.sub && f.sub[0] !== '~' && !subsFor(f.cat).some(x => x.k === f.sub)) f.sub = '';
+      got.push('section');
+    }
+    if (!touched.has('sub') && r.sub && r.cat === f.cat && f.sub !== r.sub) { f.sub = r.sub; got.push('type'); }
+    renderSubs();
+    if (!colorTouched && r.color && colorName(f.color) !== colorName(r.color)) { setColor(r.color); q('#cname').textContent = colorName(f.color) + ' · Claude’s pick'; got.push('color'); }
+    if (!touched.has('pattern') && r.pattern) { f.pattern = r.pattern; for (const x of $$('input[name=fpat]', d)) x.checked = x.value === r.pattern; }
+    if (!touched.has('seasons') && r.seasons.length && !$$('input[name=fsea]:checked', d).length) {
+      for (const x of $$('input[name=fsea]', d)) x.checked = r.seasons.includes(x.value);
+      got.push('seasons');
+    }
+    if (r.name) { aiName = r.name; got.push('name'); }
+    nameHint(); preview();
+    box.innerHTML = got.length ? `${I.spark} Claude filled in the ${esc(got.length > 1 ? got.slice(0, -1).join(', ') + ' and ' + got[got.length - 1] : got[0])}. Change anything that’s off.` : `${I.spark} Claude agrees with what’s here.`;
   }
 
   q('form').addEventListener('submit', e => { e.preventDefault(); saveForm(false); });
@@ -899,7 +965,7 @@ function openItemForm(existing, preset = {}) {
     const btn = next ? q('#fnext') : q('#fsave');
     const label = btn.innerHTML;
     if (btn.disabled) return;
-    f.name = q('#fname').value.trim() || autoName(f);
+    f.name = q('#fname').value.trim() || aiName || autoName(f);
     f.brand = q('#fbrand').value.trim();
     const pr = parseFloat(q('#fprice').value.replace(/[^0-9.,]/g, '').replace(',', '.'));
     f.price = Number.isFinite(pr) ? Math.round(pr * 100) / 100 : null;
@@ -954,7 +1020,7 @@ function placed(f, existing) {
   toast(`Added to ${where}`, 'See it', () => showInCloset(f.cat, [f.id]));
 }
 function showInCloset(cat, ids) {
-  Object.assign(cl, { cat, sub: 'all', q: '', fav: false, wish: false, f: { colors: [], seasons: [], unworn: false } });
+  Object.assign(cl, { cat, sub: 'all', q: '', fav: false, wish: false, wash: false, f: { colors: [], seasons: [], unworn: false } });
   if (ids.some(id => { const it = S.items.get(id); return it && !it.wish && !here(it); })) { place = 'all'; ls.set('place', 'all'); }
   $('#q').value = '';
   go('closet');
@@ -1007,7 +1073,7 @@ function openBatch(files, preset = {}) {
   null, () => (saved || !rows.some(r => !r.gone) ? true : discard('these photos')));
   const live = () => rows.filter(r => !r.gone);
   const rowEl = r => $(`.brow[data-i="${r.i}"]`, d);
-  const hint = r => { $('.bname', rowEl(r)).placeholder = autoName(r); };
+  const hint = r => { $('.bname', rowEl(r)).placeholder = r.aiName || autoName(r); };
   const status = () => {
     const n = live().length;
     $('#badd').textContent = n ? `Add ${plural(n, 'piece')}` : 'Nothing to add';
@@ -1016,9 +1082,9 @@ function openBatch(files, preset = {}) {
   rows.forEach(hint);
   d.addEventListener('change', e => {
     const t = e.target, el = t.closest('.brow'), r = el && rows[+el.dataset.i];
-    if (t.id === 'ball') { for (const x of rows) { x.cat = t.value; x.sub = ''; const re = rowEl(x); $('.bcat', re).value = x.cat; html($('.bsub', re), subOpts(x)); hint(x); } }
-    if (r && t.classList.contains('bcat')) { r.cat = t.value; r.sub = ''; html($('.bsub', el), subOpts(r)); hint(r); }
-    if (r && t.classList.contains('bsub')) { r.sub = t.value; hint(r); }
+    if (t.id === 'ball') { for (const x of rows) { x.cat = t.value; x.sub = ''; x.aiName = ''; x.mine = true; const re = rowEl(x); $('.bcat', re).value = x.cat; html($('.bsub', re), subOpts(x)); hint(x); } }
+    if (r && t.classList.contains('bcat')) { r.cat = t.value; r.sub = ''; r.aiName = ''; r.mine = true; html($('.bsub', el), subOpts(r)); hint(r); }
+    if (r && t.classList.contains('bsub')) { r.sub = t.value; r.aiName = ''; r.mine = true; hint(r); }
   });
   d.addEventListener('click', e => {
     const sk = e.target.closest('[data-skip]');
@@ -1046,6 +1112,29 @@ function openBatch(files, preset = {}) {
       status();
     }
     $('#bstat').textContent = 'Check each section, then add them. Names are optional.';
+    // Claude names and sorts each photo, one at a time, unless you've already picked its section.
+    if (!aiOK || !(await aiImages())) return;
+    let k = 0;
+    const todo = live().filter(r => r.ready && !r.mine);
+    for (const r of todo) {
+      if (!d.open || saved || busy) return;
+      if (r.gone || r.mine) continue;
+      $('#bstat').textContent = `Claude is sorting photo ${++k} of ${todo.length}…`;
+      let res = null;
+      try { res = await readPhoto(r.out, null); } catch (e) {
+        const m = aiFail(e);
+        if (d.open) $('#bstat').textContent = m || 'Check each section, then add them. Names are optional.';
+        return;
+      }
+      if (!d.open || saved || busy) return;
+      if (!res || r.mine || r.gone) continue;
+      const re = rowEl(r);
+      r.cat = res.cat; r.sub = res.sub; r.aiName = res.name; r.seasons = res.seasons; r.pattern = res.pattern;
+      if (res.color && colorName(r.color) !== colorName(res.color)) r.color = res.color;
+      $('.bcat', re).value = r.cat; html($('.bsub', re), subOpts(r)); hint(r);
+      re.classList.add('aidone');
+    }
+    if (d.open) $('#bstat').textContent = 'Claude sorted these. Check each one, then add them. Names are optional.';
   })();
   async function addAll() {
     const todo = live();
@@ -1058,7 +1147,7 @@ function openBatch(files, preset = {}) {
         btn.textContent = `Adding ${++n} of ${todo.length}…`;
         const ref = await store.putImage(await Imaging.encode(r.out, r.cut));
         const name = $('.bname', rowEl(r)).value.trim();
-        save('items', Object.assign(baseItem(), { id: r.id, name: name || autoName(r), cat: r.cat, sub: r.sub, color: r.color, img: ref, cut: r.cut, created: Date.now() + n }, $('#bwhere', d).value === 'with' ? { withMe: true } : {}));
+        save('items', Object.assign(baseItem(), { id: r.id, name: name || r.aiName || autoName(r), cat: r.cat, sub: r.sub, color: r.color, seasons: r.seasons || [], pattern: r.pattern || 'solid', img: ref, cut: r.cut, created: Date.now() + n }, $('#bwhere', d).value === 'with' ? { withMe: true } : {}));
         r.gone = true; rowEl(r).hidden = true;
       }
     } catch (err) {
@@ -1142,6 +1231,8 @@ function renderMix() {
     return;
   }
   $('#shuffle').disabled = $('#save-mix').disabled = false;
+  $('#style-me').hidden = !aiOK;
+  $('.mixacts').classList.toggle('ai', aiOK);
   stage.classList.toggle('me', mix.mode === 'me');
   if (mix.mode === 'me') { renderOnMe(); return; }
   html(stage, ROWS.filter(r => mix.on[r.k]).map(rowHTML).join(''));
@@ -1193,7 +1284,7 @@ function nameRow(row) {
   if (!s) return;
   const id = mix.sel[row.dataset.row];
   const it = id && S.items.get(id);
-  s.textContent = it ? it.name + (it.wish ? ' · wishlist' : !here(it) ? (it.withMe ? ' · with you' : ' · at home') : '') : id ? '' : 'None';
+  s.textContent = it ? it.name + (it.wish ? ' · wishlist' : !here(it) ? (it.withMe ? ' · with you' : ' · at home') : it.laundry ? ' · in the wash' : '') : id ? '' : 'None';
 }
 function scrollToSel(row, smooth) {
   nameRow(row);
@@ -1432,7 +1523,8 @@ function shuffle(animate = true) {
     const c = {};
     for (const r of rows) {
       if (mix.lock[r.k]) { c[r.k] = mix.sel[r.k] ?? null; continue; }
-      let items = rowItems(r).filter(i => here(i) && !i.wish);
+      let items = rowItems(r).filter(i => here(i) && !i.wish && !i.laundry);
+      if (!items.length) items = rowItems(r).filter(i => here(i) && !i.wish);
       if (!items.length) items = rowItems(r).filter(i => i.wish);
       // a locked bottom stays visible: don't cover it with a dress
       if (r.k === 'top' && mix.lock.bottom && mix.on.bottom && mix.sel.bottom) items = items.filter(i => i.cat !== 'dress');
@@ -1522,6 +1614,194 @@ function openSaveMix() {
   };
   $('form', d).addEventListener('submit', e => { e.preventDefault(); finish(false); });
   $('[data-new]', d)?.addEventListener('click', () => finish(true));
+}
+
+/* ================= ask Claude: the stylist and photo auto-fill =================
+   Both use the page's "sample" capability. It resolves to null outside Claude (a plain browser),
+   so every AI button stays hidden until it is known to work. The first call asks the viewer for consent,
+   so calls only ever start from a tap. */
+let ai = null, aiOK = false, aiOff = false;
+async function getAI() {
+  if (ai || aiOff) return ai;
+  const c = window.claude;
+  if (!c || typeof c.use !== 'function') return null;
+  try { ai = await c.use('sample'); } catch (e) { ai = null; }
+  return ai;
+}
+async function aiImages() {
+  const s = await getAI();
+  if (!s || typeof s.limits !== 'function') return false;
+  try { return !!(await s.limits()).images; } catch (e) { return false; }
+}
+// One message for every way a call can fail. "not_granted" hides the AI buttons for this visit.
+function aiFail(e) {
+  const code = e && e.code;
+  if (code === 'not_granted') { aiOff = true; aiOK = false; ai = null; render(); return 'Asking Claude isn’t allowed here, so those buttons are hidden for now.'; }
+  if (code === 'rate_limited') return 'Claude is busy right now. Try again in a minute.';
+  if (e && e.name === 'AbortError') return '';
+  return 'Claude couldn’t answer this time. Try again.';
+}
+const plainText = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n) : '');
+// A small JPEG on white for Claude to look at: the cut-out if there is one, else the photo.
+function aiBlob(canvas) {
+  const s = Math.min(1, 512 / Math.max(canvas.width, canvas.height));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(canvas.width * s)); c.height = Math.max(1, Math.round(canvas.height * s));
+  const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  x.drawImage(canvas, 0, 0, c.width, c.height);
+  return new Promise(res => c.toBlob(res, 'image/jpeg', 0.85));
+}
+
+/* ---------- photo auto-fill ---------- */
+// Ask Claude what a photo shows. Resolves to { cat, sub, name, color, pattern, seasons } with only valid values, or null.
+async function readPhoto(canvas, signal) {
+  const s = await getAI();
+  if (!s || !(await aiImages())) return null;
+  const blob = await aiBlob(canvas);
+  if (!blob) return null;
+  const prompt = `You label one photo of a clothing item for a wardrobe app. Reply with JSON only, in this shape:
+{"section":"top","sub":"knit","name":"Cream cable-knit sweater","color":"Cream","pattern":"solid","seasons":["fall","winter"]}
+- section: one of ${CATS.map(c => c.k).join(', ')} (top = tops and blouses, outer = jackets and coats, acc = jewelry, hats, scarves, belts, sunglasses)
+- sub: the best sub-section key for that section, or "" if none fits:
+${CATS.map(c => `  ${c.k}: ${c.subs.map(x => x[0]).join(', ')}`).join('\n')}
+- name: a short everyday name, 2 to 5 words, color first, like "Black ruffle mini dress"
+- color: the main color, one of ${COLORS.map(c => c[0]).join(', ')}
+- pattern: one of ${PATTERNS.map(p => p[0]).join(', ')} (use solid for lace, knit texture or small prints)
+- seasons: the seasons it suits, from spring, summer, fall, winter
+Ignore shop watermarks, logos, hangers, mannequins, hands and the background. If there is no clothing item, reply {"section":null}.`;
+  const r = await s.json(prompt, { images: [blob], modelTier: 'quick', signal });
+  if (!r || typeof r !== 'object' || !CAT[r.section]) return null;
+  const cat = r.section;
+  const sub = catOf(cat).subs.some(x => x[0] === r.sub) ? r.sub : '';
+  const col = COLORS.find(c => typeof r.color === 'string' && c[0].toLowerCase() === r.color.toLowerCase());
+  return {
+    cat, sub, name: plainText(r.name, 50), color: col ? col[1] : null,
+    pattern: PATTERNS.some(p => p[0] === r.pattern) ? r.pattern : null,
+    seasons: Array.isArray(r.seasons) ? SEASONS.map(x => x[0]).filter(k => r.seasons.includes(k)) : [],
+  };
+}
+
+/* ---------- the stylist ---------- */
+const STYLE_OCC = [['everyday', 'Everyday', 'casual'], ['work', 'Class or work', 'work'], ['date', 'Date night', 'date'], ['out', 'Going out', 'party'], ['cozy', 'Cozy day', 'casual'], ['event', 'Special event', 'formal'], ['travel', 'Travel day', 'travel']];
+const WEATHER = [['cold', 'Cold'], ['mild', 'Mild'], ['warm', 'Warm'], ['hot', 'Hot'], ['rain', 'Rainy']];
+const seasonNow = () => ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'fall', 'fall', 'fall', 'winter'][new Date().getMonth()];
+function openStylist(opts = {}) {
+  const st = ls.get('stylist', {});
+  let must = opts.must && S.items.get(opts.must) ? opts.must : null;
+  const wishes = [...S.items.values()].filter(i => i.wish);
+  const occ0 = STYLE_OCC.some(o => o[0] === st.occ) ? st.occ : 'everyday';
+  const wx0 = WEATHER.some(w => w[0] === st.wx) ? st.wx : ({ winter: 'cold', summer: 'warm' })[seasonNow()] || 'mild';
+  const from = place === 'with' ? 'what’s with you' : place === 'home' ? 'what’s at home' : 'your closet';
+  let ctrl = null, busy = false;
+  const d = sheet(`${head(`${I.spark} Style me`, `<p class="small" style="margin:2px 0 0">Claude puts together looks from ${from}. Pieces in the wash are left out.</p>`)}
+    <div class="form">
+      <fieldset class="fld"><legend>Where to?</legend><div class="chips wrap">${STYLE_OCC.map(([k, l]) => `<label class="chip"><input type="radio" name="socc" value="${k}"${k === occ0 ? ' checked' : ''}>${l}</label>`).join('')}</div></fieldset>
+      <fieldset class="fld"><legend>Weather</legend><div class="chips wrap">${WEATHER.map(([k, l]) => `<label class="chip"><input type="radio" name="swx" value="${k}"${k === wx0 ? ' checked' : ''}>${l}</label>`).join('')}</div></fieldset>
+      <label class="fld"><span>Anything else? <small>optional</small></span><input type="text" id="snote" maxlength="140" autocomplete="off" placeholder="e.g. comfy shoes, no black, lots of walking"></label>
+      <div id="smust"></div>
+      ${wishes.length ? `<label class="switch"><input type="checkbox" id="swish"${st.wish ? ' checked' : ''}> Try in pieces from my wishlist</label>` : ''}
+      <button type="button" class="btn coral wide" id="sgo">${I.spark} Style me</button>
+    </div>
+    <div id="sres" aria-live="polite"></div>`, () => { if (ctrl) ctrl.abort(); });
+  const mustHTML = () => {
+    const it = must && S.items.get(must);
+    $('#smust', d).innerHTML = it ? `<p class="mustp">Built around <b>${esc(it.name)}</b> <button type="button" class="linkbtn" data-unmust>Remove</button></p>` : '';
+  };
+  mustHTML();
+  d.addEventListener('click', async e => {
+    if (e.target.closest('[data-unmust]')) { must = null; mustHTML(); return; }
+    if (e.target.closest('#sgo')) { go2(); return; }
+    const b = e.target.closest('[data-look]');
+    if (!b) return;
+    const look = d._looks && d._looks[+b.dataset.look];
+    if (!look) return;
+    const act = b.dataset.do;
+    if (act === 'mix') { d.close(); loadParts(look.parts); go('mix'); return; }
+    if (act === 'save' || act === 'today') {
+      const o = { id: uid('o'), name: look.name, parts: look.parts, occasion: look.occ, fav: false, wears: 0, lastWorn: null, created: Date.now() };
+      const k = today();
+      undoable(act === 'today' ? `${look.name} is planned for today` : `Saved ${look.name}`, () => { save('outfits', o); if (act === 'today') save('plan', { id: k, outfitId: o.id, worn: false }); });
+      for (const x of $$(`[data-look="${b.dataset.look}"][data-do=save], [data-look="${b.dataset.look}"][data-do=today]`, d)) x.disabled = true;
+      b.innerHTML = `${I.check} ${act === 'today' ? 'Planned' : 'Saved'}`;
+    }
+  });
+  async function go2() {
+    if (busy) return;
+    const occ = $('input[name=socc]:checked', d)?.value || 'everyday';
+    const wx = $('input[name=swx]:checked', d)?.value || 'mild';
+    const note = plainText($('#snote', d).value, 140);
+    const withWish = !!$('#swish', d)?.checked;
+    ls.set('stylist', { occ, wx, wish: withWish });
+    const pool = [...S.items.values()].filter(i => i.id === must || (i.wish ? withWish : here(i) && !i.laundry));
+    const res = $('#sres', d);
+    const need = ['top', 'shoes'].filter(k => !pool.some(i => ROW[k].cats.includes(i.cat)));
+    if (pool.length < 2 || need.length === 2) {
+      res.innerHTML = `<p class="hint">There aren’t enough clean pieces ${place === 'all' ? 'in your closet' : place === 'with' ? 'with you' : 'at home'} to build a look. Add a few more${place === 'all' ? '' : ', or switch the closet to Everything'}.</p>`;
+      return;
+    }
+    const s = await getAI();
+    if (!s) { res.innerHTML = '<p class="hint">Claude isn’t available on this page right now.</p>'; return; }
+    busy = true;
+    const btn = $('#sgo', d);
+    btn.disabled = true; btn.innerHTML = `<span class="wait sm" aria-hidden="true"></span> Claude is putting looks together…`;
+    res.innerHTML = '';
+    ctrl = new AbortController();
+    const list = pool.slice(0, 160).map(i => ({
+      id: i.id, name: i.name, section: i.cat, type: subLabel(i) || catOf(i.cat).one, color: colorName(i.color),
+      ...(i.pattern && i.pattern !== 'solid' ? { pattern: i.pattern } : {}), ...((i.seasons || []).length ? { seasons: i.seasons } : {}),
+      ...(i.fav ? { favorite: true } : {}), ...(i.wish ? { wishlist: true } : {}),
+      worn: i.wears || 0, ...(i.lastWorn ? { lastWorn: i.lastWorn } : {}),
+    }));
+    const occL = STYLE_OCC.find(o => o[0] === occ);
+    const prompt = `You are a warm, practical personal stylist inside a wardrobe app. Put together up to 3 different outfits using ONLY the pieces in the list below, by their exact ids.
+Today is ${fmtDay(today(), { weekday: 'long', month: 'long', day: 'numeric' })} (${seasonNow()}). Occasion: ${occL[1]}. Weather: ${WEATHER.find(w => w[0] === wx)[1]}.${note ? `\nThe wearer adds: "${note}"` : ''}${must ? `\nEvery outfit must include the piece with id ${must}.` : ''}
+Rules: each outfit has a "top" (a top or a dress) and "shoes" when there are any; a "bottom" unless the top is a dress; "outer", "bag" and "acc" only when they help. Choose colors that go together and pieces right for the weather and the occasion. Lean towards favorites and pieces not worn lately. Use a wishlist piece in at most one outfit. Make the outfits clearly different from each other.
+Reply with JSON only: {"looks":[{"name":"a short fun name, at most 5 words","top":"id","bottom":"id or empty","outer":"id or empty","shoes":"id or empty","bag":"id or empty","acc":"id or empty","why":"one sentence on why it works, at most 22 words"}],"tip":"one short styling tip for today, at most 18 words"}
+Pieces:
+${JSON.stringify(list)}`;
+    let r = null, err = '';
+    try { r = await s.json(prompt, { modelTier: 'default', signal: ctrl.signal }); } catch (e) { err = aiFail(e); }
+    busy = false; ctrl = null;
+    if (!d.open) return;
+    btn.disabled = false; btn.innerHTML = `${I.spark} Try again`;
+    if (err || !r) { res.innerHTML = `<p class="hint">${esc(err || 'Claude couldn’t answer this time. Try again.')}</p>`; return; }
+    const ok = new Set(pool.map(i => i.id));
+    const seenLooks = new Set();
+    const looks = (Array.isArray(r.looks) ? r.looks : []).map(l => {
+      if (!l || typeof l !== 'object') return null;
+      const parts = {};
+      for (const row of ROWS) {
+        const id = typeof l[row.k] === 'string' ? l[row.k] : '';
+        const it = ok.has(id) && S.items.get(id);
+        if (it && row.cats.includes(it.cat)) parts[row.k] = id;
+      }
+      if (parts.top && isDress(parts.top)) delete parts.bottom;
+      if (!parts.top && !parts.bottom) return null;
+      if (must && !Object.values(parts).includes(must)) return null;
+      const key = stable(parts);
+      if (seenLooks.has(key)) return null;
+      seenLooks.add(key);
+      return { parts, name: plainText(l.name, 50) || autoOutfitName(parts), why: plainText(l.why, 200), occ: occL[2] };
+    }).filter(Boolean).slice(0, 3);
+    if (!looks.length) { res.innerHTML = '<p class="hint">Claude’s picks didn’t match your pieces this time. Try again.</p>'; return; }
+    d._looks = looks;
+    const tip = plainText(r.tip, 160);
+    res.innerHTML = `${tip ? `<p class="stip">${I.spark} ${esc(tip)}</p>` : ''}<div class="looks">${looks.map((l, i) => `<article class="look">
+      ${collage(l.parts)}
+      <div class="lk"><h4>${esc(l.name)}</h4>${l.why ? `<p>${esc(l.why)}</p>` : ''}
+        <p class="lkn">${Object.values(l.parts).map(id => S.items.get(id)).filter(Boolean).map(it => esc(it.name) + (it.wish ? ' <i>(wishlist)</i>' : '')).join(' · ')}</p>
+        <div class="lka"><button type="button" class="btn coral sm" data-look="${i}" data-do="today">${I.cal} Wear today</button><button type="button" class="btn soft sm" data-look="${i}" data-do="save">Save</button><button type="button" class="btn ghost sm" data-look="${i}" data-do="mix">${I.mix} Open in Mix</button></div>
+      </div></article>`).join('')}</div>`;
+    hydrate(res);
+    res.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
+  }
+}
+// Show these pieces in Mix (nothing locked, not editing a saved outfit).
+function loadParts(parts) {
+  mix.sel = {};
+  for (const r of ROWS) { mix.sel[r.k] = parts[r.k] || null; if (parts[r.k]) mix.on[r.k] = true; }
+  mix.lock = {}; mix.editing = null; mix.planFor = null; mix.started = true;
 }
 
 /* ================= outfits ================= */
@@ -1832,7 +2112,7 @@ function cleanItem(r) {
     seasons: Array.isArray(r.seasons) ? r.seasons.filter(s => SEASONS.some(x => x[0] === s)) : [],
     brand: str(r.brand, 40), price: num(r.price), notes: str(r.notes, 400), fav: !!r.fav,
     img: null, cut: !!r.cut, wears: Math.floor(num(r.wears) || 0), lastWorn: DATE_RE.test(r.lastWorn || '') ? r.lastWorn : null,
-    created: num(r.created) || Date.now(), ...(r.sample ? { sample: true } : {}), ...(r.wish ? { wish: true } : r.withMe ? { withMe: true } : {}),
+    created: num(r.created) || Date.now(), ...(r.sample ? { sample: true } : {}), ...(r.wish ? { wish: true } : r.withMe ? { withMe: true } : {}), ...(r.laundry && !r.wish ? { laundry: true } : {}),
   };
 }
 function cleanOutfit(r) {
@@ -1970,11 +2250,12 @@ function wire() {
   $('#v-closet').addEventListener('click', e => {
     const t = e.target;
     const c = t.closest('[data-cat]');
-    if (c) { cl.cat = c.dataset.cat; cl.sub = 'all'; cl.fav = false; cl.wish = false; renderCloset(); if (c.classList.contains('shelf-h')) $('#main').scrollTop = 0; return; }
+    if (c) { cl.cat = c.dataset.cat; cl.sub = 'all'; cl.fav = false; cl.wish = false; cl.wash = false; renderCloset(); if (c.classList.contains('shelf-h')) $('#main').scrollTop = 0; return; }
     const pl = t.closest('[data-place]');
     if (pl) { cl.wish = false; setPlace(pl.dataset.place); renderCloset(); return; }
-    if (t.closest('[data-fav]')) { cl.fav = !cl.fav; cl.wish = false; renderCloset(); return; }
-    if (t.closest('[data-wish]')) { cl.wish = !cl.wish; cl.fav = false; $('#main').scrollTop = 0; renderCloset(); return; }
+    if (t.closest('[data-fav]')) { cl.fav = !cl.fav; cl.wish = false; cl.wash = false; renderCloset(); return; }
+    if (t.closest('[data-wash]')) { cl.wash = !cl.wash; cl.fav = false; cl.wish = false; $('#main').scrollTop = 0; renderCloset(); return; }
+    if (t.closest('[data-wish]')) { cl.wish = !cl.wish; cl.fav = false; cl.wash = false; $('#main').scrollTop = 0; renderCloset(); return; }
     const uf = t.closest('[data-unf]')?.dataset.unf;
     if (uf) {
       if (uf === 'all') cl.f = { colors: [], seasons: [], unworn: false };
@@ -1992,6 +2273,7 @@ function wire() {
       const k = today(), p = S.plan.get(k);
       if (td === 'wear' && p) wearOutfit(p.outfitId, k);
       else if (td === 'mix') { mix.planFor = k; mix.editing = null; go('mix'); }
+      else if (td === 'style') openStylist();
       else openDay(k);
       return;
     }
@@ -2001,6 +2283,7 @@ function wire() {
     if (act === 'sample') addSamples();
     if (act === 'help') openHelp();
     if (act === 'pack') openPack();
+    if (act === 'allclean') { const ids = owned().filter(i => i.laundry).map(i => i.id); cl.wash = false; setWash(ids, false, `${plural(ids.length, 'piece')} back from the wash`); }
   });
   $('#pack-btn').addEventListener('click', openPack);
   $('#add-btn').addEventListener('click', () => openItemForm(null, { cat: cl.cat !== 'all' ? cl.cat : 'top', sub: cl.cat !== 'all' && cl.sub !== 'all' && cl.sub !== '-' ? cl.sub : '', wish: view === 'closet' && cl.wish }));
@@ -2075,6 +2358,7 @@ function wire() {
     shuffle(true);
   });
   $('#save-mix').addEventListener('click', openSaveMix);
+  $('#style-me').addEventListener('click', () => openStylist());
   wide.addEventListener?.('change', updatePreview);
 
   $('#v-outfits').addEventListener('click', e => {
@@ -2129,6 +2413,7 @@ async function boot() {
   sp.classList.add('gone');
   setTimeout(() => sp.remove(), 400);
   seedBody();
+  getAI().then(x => { if (x && !aiOff) { aiOK = true; render(); } });
   if ('serviceWorker' in navigator && !window.claude && window.top === window && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }

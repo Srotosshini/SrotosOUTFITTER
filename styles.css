@@ -749,3 +749,38 @@ html[data-type="scrapbook"] {
 /* outfits: pieces that are elsewhere */
 .awaynote { display: flex; align-items: center; gap: 4px; margin-top: 2px; font-size: 12.5px; font-weight: 600; color: var(--danger); }
 .awaynote svg { width: 14px; height: 14px; flex: none; }
+
+/* ================= laundry ================= */
+.card.inwash .pic > img, .card.inwash .pic > svg { opacity: .45; }
+.washtag {
+  position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%) rotate(-2deg); display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+  padding: 2px 9px 2px 6px; border-radius: 999px; background: var(--card); color: var(--ink); border: 1.5px solid var(--edge);
+  font: var(--hand-st) var(--hand-w) calc(15px * var(--hand-s))/1.3 var(--hand); box-shadow: 1.5px 1.5px 0 var(--hard);
+}
+.washtag svg { width: 14px; height: 14px; }
+.washlead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
+.washlead .hint { margin: 0; }
+
+/* ================= asking Claude ================= */
+.wait.sm { display: inline-block; width: 16px; height: 16px; border-width: 2.5px; vertical-align: -3px; }
+.btn .wait.sm { border-color: currentColor; border-right-color: transparent; }
+.mixacts.ai { grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.mixacts.ai .btn { padding: 0 8px; gap: 6px; font-size: 15px; }
+.mixacts.ai .xo { display: none; }
+.aifill { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--p3); color: var(--deep); font-size: 14px; font-weight: 600; }
+.aifill svg { width: 18px; height: 18px; flex: none; }
+.brow.aidone .bpv { box-shadow: 0 0 0 2.5px var(--pop); }
+.mustp { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.stip { display: flex; gap: 8px; align-items: flex-start; margin: 18px 0 4px; padding: 10px 14px; border-radius: 4px; background: var(--p1); color: var(--deep); font: var(--hand-st) var(--hand-w) calc(20px * var(--hand-s))/1.25 var(--hand); transform: rotate(-.6deg); box-shadow: 3px 3px 0 var(--shade); }
+.stip svg { width: 20px; height: 20px; flex: none; margin-top: 2px; }
+.looks { display: grid; gap: 16px; margin-top: 14px; }
+.look { display: grid; grid-template-columns: minmax(96px, 30%) minmax(0, 1fr); gap: 12px; align-items: start; padding: 10px; background: var(--card); border: 2px solid var(--edge); border-radius: 6px; box-shadow: 3px 4px 0 var(--shade); }
+.look:nth-child(even) { transform: rotate(.5deg); }
+.look:nth-child(odd) { transform: rotate(-.4deg); }
+.look > .collage { background: var(--p2); border-radius: 4px; }
+.lk h4 { margin: 0; font: var(--display-st) var(--display-w) calc(22px * var(--display-s))/1.1 var(--display); }
+.lk p { margin: 4px 0 0; font-size: 14px; }
+.lk .lkn { color: var(--mute); font-size: 12.5px; }
+.lka { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.lka .btn.sm { min-height: 36px; padding: 0 11px; font-size: 13px; gap: 5px; }
+.lka .btn svg { width: 16px; height: 16px; }
