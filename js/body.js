@@ -217,7 +217,25 @@ const Body = (() => {
     const span = i => (R(i) ? R(i).r - R(i).l : 0);
     const kind = it.cat;
     let s, v, y0, axis; // s: cm per picture pixel across, v: down (they differ when a length had to be corrected)
-    if (kind === 'top' || kind === 'dress' || kind === 'outer') {
+    if (kind === 'top' && it.sub === 'swimtop') {
+      // a bikini top: the widest row of the cups (in its lower half, below the strings) spans the bust,
+      // and its lower edge sits just under it
+      let sr = a.last, sw = 0;
+      for (let i = a.first + Math.round((a.last - a.first) * 0.45); i <= a.last; i++) if (span(i) > sw) { sw = span(i); sr = i; }
+      axis = (R(sr).l + R(sr).r) / 2;
+      s = v = (W.bust + 2) / Math.max(4, sw);
+      y0 = L.underbust + 1 - (a.last - a.first) * v;
+    } else if (kind === 'bottom' && it.sub === 'swimbottom') {
+      // bikini bottoms sit below the waist: the top edge spans the tummy
+      const band = Math.min(a.last, a.first + Math.max(3, Math.round((a.last - a.first) * 0.08)));
+      let sw = 0, sr = a.first;
+      for (let i = a.first; i <= band; i++) if (span(i) > sw) { sw = span(i); sr = i; }
+      axis = (R(sr).l + R(sr).r) / 2;
+      s = (W.abdomen + 2) / Math.max(4, sw);
+      const len = (a.last - a.first + 1) * s;
+      v = s * clamp(len, L.crotch - L.abdomen + 1, (L.crotch - L.abdomen) * 1.6) / len;
+      y0 = L.abdomen - 1;
+    } else if (kind === 'top' || kind === 'dress' || kind === 'outer') {
       const band = a.first + Math.max(2, Math.round((a.last - a.first) * 0.12));
       let sr = a.first, sw = 0;
       for (let i = a.first; i <= band; i++) if (span(i) > sw) { sw = span(i); sr = i; }
@@ -233,13 +251,20 @@ const Body = (() => {
       const band = Math.min(a.last, a.first + Math.max(3, Math.round((a.last - a.first) * 0.06)));
       let sw = 0, sr = a.first;
       for (let i = a.first; i <= band; i++) if (span(i) > sw) { sw = span(i); sr = i; }
+      // a photo taken from above shows the back of the waistband first, narrow and slanted:
+      // the waist is then lower down, at the first row nearly as wide as the widest in the top quarter
+      const deep = Math.min(a.last, a.first + Math.round((a.last - a.first) * 0.25));
+      let dw = 0;
+      for (let i = a.first; i <= deep; i++) dw = Math.max(dw, span(i));
+      const tilted = sw < dw * 0.75;
+      if (tilted) for (let i = band; i <= deep; i++) if (span(i) >= dw * 0.9) { sw = span(i); sr = i; break; }
       axis = (R(sr).l + R(sr).r) / 2;
       s = (W.waist + 2) / Math.max(4, sw);
       const len = (a.last - a.first + 1) * s;
       const full = L.floor - 1.5 - L.waist;
       const lim = LEN[it.sub] ? [LEN[it.sub][0] * H, LEN[it.sub][1] * H] : [full * 0.84, full];
       v = s * clamp(len, lim[0], lim[1]) / len;
-      y0 = L.waist - 1;
+      y0 = L.waist - 1 - (tilted ? (sr - a.first) * v * 0.5 : 0);
     } else {
       return null; // shoes, bags and extras are placed whole
     }
@@ -386,6 +411,29 @@ const Body = (() => {
     ctx.restore();
   }
 
+  // The bottom half of a picture (the near side of a ring photographed from above), flipped upside down
+  // and stretched to fill the box, so a headband lying in a box reads as one worn over the head.
+  function drawArch(ctx, a, x, y, wd, ht) {
+    const { img, w, h, aw, ah, first, last } = a;
+    const m = Math.round((first + last) / 2);
+    const rows = a.rows.slice(m, last + 1).filter(Boolean);
+    if (!rows.length) return;
+    const l = Math.min(...rows.map(r => r.l)), r = Math.max(...rows.map(r => r.r));
+    const cw = (r - l) * (w / aw), ch = (last - m + 1) * (h / ah);
+    ctx.save();
+    // keep only a band along the arch, so a padded headband photographed from above still reads as a band, not a cap
+    ctx.beginPath();
+    ctx.ellipse(x, y + ht, wd / 2, ht, 0, Math.PI, 2 * Math.PI);
+    ctx.closePath();
+    ctx.ellipse(x, y + ht + 0.01, wd / 2 * 0.8, ht * 0.62, 0, Math.PI, 2 * Math.PI);
+    ctx.closePath();
+    ctx.clip('evenodd');
+    ctx.translate(x, y + ht);
+    ctx.scale(1, -1);
+    ctx.drawImage(img, l * (w / aw), m * (h / ah), cw, ch, -wd / 2, 0, wd, ht);
+    ctx.restore();
+  }
+
   function colors() {
     const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
     return { skin: v('--card') || '#f7fbff', line: v('--edge') || '#0f2a8a', soft: v('--p2') || '#c6e2ff', mute: v('--mute') || '#3b5394', pop: v('--pop') || '#2457f5' };
@@ -458,6 +506,10 @@ const Body = (() => {
           belt: [0, g.L.waist - 2, g.W.waist + 4, 4],
         })[p.sub] || [0, g.L.neckBase - 1, g.W.neck * 2, g.H * 0.07];
         p.late = [box];
+        // A headband seen from the front: the near half of its ring, turned over into an arch across the crown.
+        if (p.sub === 'headband') p.late = [[0, -hh * 0.07, hw * 1.1, hh * 0.52, false, true, null, false, 'arch']];
+        // A claw clip sits at the back of the head, so from the front it peeks out at one side.
+        if (p.sub === 'hairclip') p.late = [[hw * 0.47, -hh * 0.05, hw * 0.42, hh * 0.48, false, true]];
         if (p.sub === 'gloves') { // one glove on each hand, fingers down
           const pair = aspect(p.a) > 0.7, cx = (g.wrist[0] + g.hand[0]) / 2, top = g.wrist[1] - 5, ht = g.hand[1] - g.wrist[1] + 6.5, wd = g.W.wrist * 2.6;
           p.late = [[cx, top, wd, ht, false, true, pair ? 'L' : null, true], [-cx, top, wd, ht, true, true, pair ? 'R' : null, true]];
@@ -486,7 +538,7 @@ const Body = (() => {
     arms();
     fillStroke(P.head);
     // neck line over collars
-    for (const p of placed) for (const b of p.late || []) drawWhole(ctx, p.a, b[0], b[1], b[2], b[3], !!b[4], !!b[5], b[6], !!b[7]);
+    for (const p of placed) for (const b of p.late || []) (b[8] === 'arch' ? drawArch : drawWhole)(ctx, p.a, b[0], b[1], b[2], b[3], !!b[4], !!b[5], b[6], !!b[7]);
 
     if (opts.guides) {
       const lines = [['bust', 'Bust'], ['waist', 'Waist'], ['hip', 'Hips']];

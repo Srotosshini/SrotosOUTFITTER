@@ -59,14 +59,14 @@ const I = {
 /* ================= wardrobe vocabulary ================= */
 // Sections, each with sub-sections: [key, label, drawing]. People can add their own sub-sections too.
 const CATS = [
-  { k: 'top', label: 'Tops', one: 'top', subs: [['tee', 'T-shirts', 'tee'], ['shirt', 'Shirts & blouses', 'shirt'], ['knit', 'Sweaters & knits', 'long'], ['tank', 'Tanks & camis', 'tank'], ['hoodie', 'Hoodies & sweatshirts', 'hoodie'], ['longsleeve', 'Long sleeves', 'long'], ['zip', 'Zip-ups', 'long'], ['base', 'Base layers', 'long']] },
-  { k: 'bottom', label: 'Bottoms', one: 'bottom', subs: [['jeans', 'Jeans', 'pants'], ['trousers', 'Trousers', 'pants'], ['skirt', 'Skirts', 'skirt'], ['shorts', 'Shorts', 'shorts'], ['leggings', 'Leggings & joggers', 'pants'], ['ski', 'Ski & snow pants', 'pants'], ['baselegs', 'Base layers', 'pants'], ['shapewear', 'Shapewear', 'shorts']] },
+  { k: 'top', label: 'Tops', one: 'top', subs: [['tee', 'T-shirts', 'tee'], ['shirt', 'Shirts & blouses', 'shirt'], ['knit', 'Sweaters & knits', 'long'], ['tank', 'Tanks & camis', 'tank'], ['hoodie', 'Hoodies & sweatshirts', 'hoodie'], ['longsleeve', 'Long sleeves', 'long'], ['zip', 'Zip-ups', 'long'], ['base', 'Base layers', 'long'], ['swimtop', 'Swim tops', 'bikinitop']] },
+  { k: 'bottom', label: 'Bottoms', one: 'bottom', subs: [['jeans', 'Jeans', 'pants'], ['trousers', 'Trousers', 'pants'], ['skirt', 'Skirts', 'skirt'], ['shorts', 'Shorts', 'shorts'], ['leggings', 'Leggings & joggers', 'pants'], ['ski', 'Ski & snow pants', 'pants'], ['baselegs', 'Base layers', 'pants'], ['shapewear', 'Shapewear', 'shorts'], ['swimbottom', 'Swim bottoms', 'brief']] },
   { k: 'dress', label: 'Dresses', one: 'dress', subs: [['mini', 'Mini dresses', 'dress'], ['corset', 'Corset dresses', 'dress'], ['lacy', 'Lace & eyelet', 'dress'], ['tailored', 'Blazer & collared', 'dress'], ['knitdress', 'Knit & long-sleeve', 'dress'], ['halter', 'Halter & strappy', 'dress'], ['midi', 'Midi & maxi', 'dress'], ['jumpsuit', 'Jumpsuits & sets', 'dress']] },
   { k: 'outer', label: 'Outerwear', one: 'layer', subs: [['jacket', 'Jackets', 'jacket'], ['blazer', 'Blazers', 'jacket'], ['coat', 'Coats & trenches', 'coat'], ['puffer', 'Puffers', 'coat'], ['cardigan', 'Cardigans', 'jacket']] },
   { k: 'shoes', label: 'Shoes', one: 'pair of shoes', subs: [['sneakers', 'Sneakers', 'sneaker'], ['ankle', 'Ankle boots', 'boot'], ['kneehigh', 'Knee-high boots', 'tallboot'], ['snow', 'Snow boots', 'snowboot'], ['heels', 'Heels', 'heel'], ['flats', 'Flats & loafers', 'flat'], ['sandals', 'Sandals', 'heel']] },
   { k: 'bag', label: 'Bags', one: 'bag', subs: [['tote', 'Totes', 'tote'], ['crossbody', 'Crossbody & shoulder', 'cross'], ['backpack', 'Backpacks', 'tote'], ['clutch', 'Clutches', 'cross']] },
   { k: 'jewel', label: 'Jewelry', one: 'jewelry', subs: [['earrings', 'Earrings', 'earrings'], ['necklace', 'Necklaces', 'necklace'], ['bracelet', 'Bracelets', 'bracelet'], ['ring', 'Rings', 'ring'], ['watch', 'Watches', 'watch']] },
-  { k: 'acc', label: 'Accessories', one: 'accessory', subs: [['hat', 'Hats', 'hat'], ['scarf', 'Scarves', 'scarf'], ['belt', 'Belts', 'belt'], ['sunglasses', 'Sunglasses & goggles', 'glasses'], ['gloves', 'Gloves', 'gloves'], ['socks', 'Socks & tights', 'socks']] },
+  { k: 'acc', label: 'Accessories', one: 'accessory', subs: [['hat', 'Hats', 'hat'], ['scarf', 'Scarves', 'scarf'], ['belt', 'Belts', 'belt'], ['sunglasses', 'Sunglasses & goggles', 'glasses'], ['gloves', 'Gloves', 'gloves'], ['socks', 'Socks & tights', 'socks'], ['headband', 'Headbands', 'headband'], ['hairclip', 'Clips & claws', 'clip']] },
 ];
 const CAT = Object.fromEntries(CATS.map(c => [c.k, c]));
 const catOf = k => CAT[k] || CAT.top;
@@ -752,13 +752,13 @@ function deleteItem(id) {
 const baseItem = () => ({ id: uid('i'), name: '', cat: 'top', sub: '', color: '#1f2c4c', pattern: 'solid', seasons: [], brand: '', price: null, notes: '', fav: false, img: null, cut: false, wears: 0, lastWorn: null, created: Date.now() });
 // What a piece is called when its name is left blank, e.g. "Navy jeans", "Black knee-high boots".
 const ONE = {
-  tee: 'T-shirt', shirt: 'shirt', knit: 'sweater', tank: 'tank top', hoodie: 'hoodie', longsleeve: 'long-sleeve top', zip: 'zip-up', base: 'base layer',
-  jeans: 'jeans', trousers: 'trousers', skirt: 'skirt', shorts: 'shorts', leggings: 'leggings', ski: 'ski pants', baselegs: 'base layer leggings', shapewear: 'shapewear',
+  tee: 'T-shirt', shirt: 'shirt', knit: 'sweater', tank: 'tank top', hoodie: 'hoodie', longsleeve: 'long-sleeve top', zip: 'zip-up', base: 'base layer', swimtop: 'bikini top',
+  jeans: 'jeans', trousers: 'trousers', skirt: 'skirt', shorts: 'shorts', leggings: 'leggings', ski: 'ski pants', baselegs: 'base layer leggings', shapewear: 'shapewear', swimbottom: 'bikini bottoms',
   mini: 'mini dress', midi: 'midi dress', jumpsuit: 'jumpsuit', corset: 'corset dress', lacy: 'lace dress', tailored: 'tailored dress', knitdress: 'knit dress', halter: 'halter dress',
   jacket: 'jacket', blazer: 'blazer', coat: 'coat', puffer: 'puffer jacket', cardigan: 'cardigan',
   sneakers: 'sneakers', ankle: 'ankle boots', kneehigh: 'knee-high boots', snow: 'snow boots', heels: 'heels', flats: 'flats', sandals: 'sandals',
   tote: 'tote bag', crossbody: 'crossbody bag', backpack: 'backpack', clutch: 'clutch',
-  jewelry: 'jewelry', earrings: 'earrings', necklace: 'necklace', bracelet: 'bracelet', ring: 'ring', watch: 'watch', hat: 'hat', scarf: 'scarf', belt: 'belt', sunglasses: 'sunglasses', gloves: 'gloves', socks: 'socks',
+  jewelry: 'jewelry', earrings: 'earrings', necklace: 'necklace', bracelet: 'bracelet', ring: 'ring', watch: 'watch', hat: 'hat', scarf: 'scarf', belt: 'belt', sunglasses: 'sunglasses', gloves: 'gloves', socks: 'socks', headband: 'headband', hairclip: 'hair clip',
 };
 const CAT_ONE = { top: 'top', bottom: 'bottoms', dress: 'dress', outer: 'jacket', shoes: 'shoes', bag: 'bag', jewel: 'jewelry', acc: 'accessory' };
 function autoName(f) {
@@ -1700,7 +1700,7 @@ async function readPhoto(canvas, signal) {
   if (!blob) return null;
   const prompt = `You label one photo of a clothing item for a wardrobe app. Reply with JSON only, in this shape:
 {"section":"top","sub":"knit","name":"Cream cable-knit sweater","color":"Cream","pattern":"solid","seasons":["fall","winter"]}
-- section: one of ${CATS.map(c => c.k).join(', ')} (top = tops and blouses, outer = jackets and coats, jewel = earrings, necklaces, bracelets, rings and watches, acc = hats, scarves, belts, sunglasses and goggles, gloves, socks and tights)
+- section: one of ${CATS.map(c => c.k).join(', ')} (top = tops and blouses, bikini and swim tops; bottom = trousers, skirts, shorts, bikini and swim bottoms; outer = jackets and coats, jewel = earrings, necklaces, bracelets, rings and watches, acc = hats, scarves, belts, sunglasses and goggles, gloves, socks and tights, headbands, hair clips and claw clips)
 - sub: the best sub-section key for that section, or "" if none fits:
 ${CATS.map(c => `  ${c.k}: ${c.subs.map(x => x[0]).join(', ')}`).join('\n')}
 - name: a short everyday name, 2 to 5 words, color first, like "Black ruffle mini dress"

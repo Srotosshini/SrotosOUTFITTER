@@ -1,6 +1,6 @@
 /* Offline support for the locked site: network first so updates show, the cache when offline.
    It only ever stores the encrypted vault, never anything decrypted. */
-const CACHE = 'outfitter-locked-94fb3960d0';
+const CACHE = 'outfitter-locked-40d6ec0726';
 const SHELL = ['./', 'index.html', 'vault.bin', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

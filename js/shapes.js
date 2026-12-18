@@ -37,6 +37,10 @@ const Shapes = (() => {
     watch: { f: ['M38 4 L62 4 L60 96 L40 96 Z', 'M28 50 A22 22 0 1 1 72 50 A22 22 0 1 1 28 50 Z'], x: 'M50 50 L50 37 M50 50 L59 55 M50 30 L50 32 M50 68 L50 70 M30 50 L32 50 M68 50 L70 50 M44 12 L56 12 M44 88 L56 88' },
     gloves: { f: ['M10 96 L10 60 L4 47 Q1 41 6 39 Q9 38 12 42 L16 50 L16 18 Q16 13 20 13 Q24 13 24 18 L24 38 L25 10 Q25 5 29 5 Q33 5 33 10 L33 38 L34 13 Q34 8 38 8 Q42 8 42 13 L42 40 L43 25 Q43 21 46 21 Q49 21 49 25 L48 62 L44 96 Z', 'M90 96 L90 60 L96 47 Q99 41 94 39 Q91 38 88 42 L84 50 L84 18 Q84 13 80 13 Q76 13 76 18 L76 38 L75 10 Q75 5 71 5 Q67 5 67 10 L67 38 L66 13 Q66 8 62 8 Q58 8 58 13 L58 40 L57 25 Q57 21 54 21 Q51 21 51 25 L52 62 L56 96 Z'], x: 'M10 86 L45 86 M90 86 L55 86' },
     socks: { f: ['M24 4 L44 4 L44 70 Q45 84 36 90 L24 96 Q14 99 10 93 Q7 87 14 83 L24 76 Z', 'M76 4 L56 4 L56 70 Q55 84 64 90 L76 96 Q86 99 90 93 Q93 87 86 83 L76 76 Z'], x: 'M24 13 L44 13 M24 17 L44 17 M76 13 L56 13 M76 17 L56 17' },
+    headband: { f: ['M8 90 Q6 14 50 12 Q94 14 92 90 L78 90 Q78 30 50 28 Q22 30 22 90 Z'], x: 'M15 70 Q16 22 50 20 Q84 22 85 70' },
+    clip: { f: ['M18 30 Q18 16 32 16 L68 16 Q82 16 82 30 L82 50 Q82 60 72 60 L28 60 Q18 60 18 50 Z', 'M22 58 L28 88 L36 58 Z M40 58 L45 92 L52 58 Z M56 58 L61 92 L68 58 Z M72 58 L76 86 L80 58 Z'], x: 'M24 30 L76 30' },
+    bikinitop: { f: ['M12 74 Q14 46 37 22 L47 72 Q30 80 12 74 Z', 'M53 72 L63 22 Q86 46 88 74 Q70 80 53 72 Z'], s: [['M37 22 L31 4 M63 22 L69 4', 2.5], ['M12 74 L2 76 M88 74 L98 76 M46 70 L54 70', 2.5]] },
+    brief: { f: ['M8 30 L92 30 Q84 46 62 56 L56 80 L44 80 L38 56 Q16 46 8 30 Z'], x: 'M10 35 L90 35' },
     belt: { f: ['M4 42 L96 42 L96 58 L4 58 Z'], s: [['M58 36 L76 36 L76 64 L58 64 Z', 3.5]], x: 'M84 50 L84 50.5 M90 50 L90 50.5' },
   };
 
@@ -46,6 +50,7 @@ const Shapes = (() => {
     const has = re => re.test(n);
     switch (item.cat) {
       case 'top':
+        if (has(/bikini|swim|bandeau/)) return 'bikinitop';
         if (has(/tank|cami|halter|bralette|crop top/)) return 'tank';
         if (has(/hood/)) return 'hoodie';
         if (has(/\btee\b|t-?shirt|t shirt|tshirt/)) return 'tee';
@@ -53,6 +58,7 @@ const Shapes = (() => {
         if (has(/sweat|knit|jumper|cardigan|turtle|long ?sleeve|pullover|crew/)) return 'long';
         return 'tee';
       case 'bottom':
+        if (has(/bikini|swim/)) return 'brief';
         if (has(/skirt/)) return 'skirt';
         if (has(/short/)) return 'shorts';
         return 'pants';
@@ -80,6 +86,8 @@ const Shapes = (() => {
       case 'acc':
         if (has(/glass|sunnies|shades|goggle/)) return 'glasses';
         if (has(/scarf|shawl|wrap/)) return 'scarf';
+        if (has(/headband|hairband|alice band|hair hoop/)) return 'headband';
+        if (has(/claw|hair ?clip|barrette|hairpin|bobby pin|scrunchie/)) return 'clip';
         if (has(/belt/)) return 'belt';
         if (has(/glove|mitten|mitt\b/)) return 'gloves';
         if (has(/sock|tights|stocking|legging warmer|leg warmer/)) return 'socks';
