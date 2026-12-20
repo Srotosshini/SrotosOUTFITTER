@@ -50,6 +50,7 @@ const I = {
   spark: '<svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>',
   down: '<svg viewBox="0 0 24 24"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>',
   up: '<svg viewBox="0 0 24 24"><path d="M12 20V8M6 13l6-6 6 6M5 4h14"/></svg>',
+  sync: '<svg viewBox="0 0 24 24"><path d="M19 8.5a7.5 7.5 0 0 0-13.6.6M5 15.5a7.5 7.5 0 0 0 13.6-.6"/><path d="M19.5 4v4.5H15M4.5 20v-4.5H9"/></svg>',
   case: '<svg viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M9 8V5h6v3M9 12v4M15 12v4"/></svg>',
   home: '<svg viewBox="0 0 24 24"><path d="M4 11.5 12 4.5l8 7M6.5 9.5V20h11V9.5M10 20v-5h4v5"/></svg>',
   wash: '<svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="13" r="4.5"/><path d="M7 6.5h2"/></svg>',
@@ -200,11 +201,126 @@ function applyRemote() {
   if (changed.length && booted && !(view === 'mix' && !changed.includes('items'))) render();
 }
 // Before writing starter data, make sure we've heard back from the account, not just a cached copy.
-async function ready() {
+async function ready(quiet = false) {
+  if (store.sync) {
+    const ok = await store.sync.ready();
+    if (!ok && !quiet) toast('Still syncing your closet. Try again in a moment.');
+    return ok;
+  }
   if (store.kind !== 'cloud' || confirmed) return true;
   for (let i = 0; i < 40 && !confirmed; i++) await new Promise(r => setTimeout(r, 200));
-  if (!confirmed) toast('Still syncing your closet. Try again in a moment.');
+  if (!confirmed && !quiet) toast('Still syncing your closet. Try again in a moment.');
   return confirmed;
+}
+
+/* device sync (password-locked site, js/sync.js) */
+const synced = () => !!(store && store.sync && store.sync.status().on);
+let syncNote = false;
+// Another device changed the closet: reload what changed from this device's copy once our own saves are done.
+async function onSynced(kinds) {
+  await chain;
+  const d = await store.load();
+  for (const k of kinds) remote[k] = d[k] || [];
+  if (!pending) applyRemote();
+}
+function onSyncState(s) {
+  const msg = {
+    key: 'Sync stopped: the GitHub key expired or was removed. Add a new one in Settings.',
+    denied: 'Sync stopped: the GitHub key can’t save to your repository. Add a new one in Settings.',
+    locked: 'The synced closet was locked with a different password. Open Settings to fix sync.',
+  }[s.state];
+  if (msg) { note(msg); syncNote = true; } else if (syncNote) { note(''); syncNote = false; }
+  const box = $('#syncbox');
+  if (box) box.outerHTML = syncBoxHTML();
+}
+function sinceText(ms) {
+  if (!ms) return 'not yet';
+  const m = Math.round((Date.now() - ms) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  if (m < 60 * 24) return `${Math.round(m / 60)} h ago`;
+  return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+function syncBoxHTML() {
+  const s = store.sync.status();
+  const add = [['setup', 'Add a new key', 'coral']];
+  const [title, text, acts] =
+    s.state === 'key' ? ['Sync stopped', 'The GitHub key expired or was removed. Add a new one and syncing picks up where it left off.', add]
+    : s.state === 'denied' ? ['Sync stopped', 'The GitHub key can’t save to your repository. Make a new one with Contents set to “Read and write”.', add]
+    : s.state === 'locked' && s.on ? ['Sync needs a fix', 'The synced closet was locked with a different password, so this device can’t read it. Replace it with the closet on this device?', [['restart', 'Use this device’s closet', 'coral']]]
+    : s.state === 'locked' ? ['Sync needs a fix', 'Sync was turned on with a different password. Turn it on again to sync with this one.', [['setup', 'Turn on sync', 'coral']]]
+    : s.on ? ['Synced between your devices', `${s.state === 'offline' ? 'You’re offline: changes sync when you’re back.' : s.state === 'busy' ? 'GitHub asked for a pause; trying again in a minute.' : s.state === 'error' ? 'Couldn’t sync just now; trying again.' : 'Last synced ' + sinceText(s.last) + '.'} Change something here and it shows on your other devices within a minute.`, [['syncnow', 'Sync now', 'soft'], ['syncoff', 'Turn off sync', 'ghost']]]
+    : s.state === 'starting' ? ['Checking sync…', 'One moment.', []]
+    : s.state === 'offline' ? ['Can’t check sync', 'You seem to be offline. Sync starts when you’re back online.', []]
+    : ['Only on this device', 'Your laptop and phone each keep their own closet right now. Turn on sync to share one closet between every device that has the password.', [['setup', 'Turn on sync', 'coral']]];
+  return `<div class="storebox syncbox" id="syncbox"><b>${I.sync} ${title}</b><span class="small">${text}</span>${acts.length ? `<div class="acts">${acts.map(([a, l, c]) => `<button type="button" class="btn ${c} sm" data-a="${a}">${l}</button>`).join('')}</div>` : ''}</div>`;
+}
+function syncError(e) {
+  return {
+    format: 'That doesn’t look like a GitHub key. It starts with github_pat_.',
+    key: 'GitHub didn’t accept that key. Check you copied all of it, or make a new one.',
+    repo: `That key can’t see ${store.sync.repo}. Under Repository access, pick that repository.`,
+    denied: 'That key can read but not save. Set Contents to “Read and write”.',
+    offline: 'Couldn’t reach GitHub. Check your connection and try again.',
+    busy: 'GitHub is busy. Try again in a minute.',
+    locked: 'Sync is on, but the synced closet was locked with a different password. Fix it from Settings.',
+  }[e && e.code] || 'Something went wrong turning on sync. Try again in a moment.';
+}
+function openSyncSetup() {
+  const [owner, name] = store.sync.repo.split('/');
+  const d = sheet(`${head('Turn on sync')}
+    <p class="lead">Your closet is kept in your GitHub repository, locked with your site password, and every device that opens this page with the password shares it. You only do this once, on one device.</p>
+    <ol class="howto">
+      <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub’s new key page</a>, signed in as ${esc(owner)}.</li>
+      <li>Name it <b>Outfitter sync</b> and pick the longest expiration it offers.</li>
+      <li>Under <b>Repository access</b>, choose <b>Only select repositories</b> and pick <b>${esc(name)}</b>.</li>
+      <li>Under <b>Permissions</b>, add <b>Contents</b> and set it to <b>Read and write</b>.</li>
+      <li>Tap <b>Generate token</b>, copy it and paste it here.</li>
+    </ol>
+    <label class="fld"><span>GitHub key</span><input type="text" id="synctok" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="github_pat_…"></label>
+    <p class="small" id="syncmsg" role="status"></p>
+    <div class="acts"><button type="button" class="btn coral" data-go>Turn on sync</button><button type="button" class="btn soft" data-close>Cancel</button></div>
+    <p class="small">The key is kept only in your repository, locked with your password. Anyone who knows the password can see and change the closet.</p>`);
+  const go = $('[data-go]', d), msg = $('#syncmsg', d), inp = $('#synctok', d);
+  go.onclick = async () => {
+    go.disabled = true; go.textContent = 'Connecting…'; msg.textContent = ''; msg.classList.remove('bad');
+    try {
+      await store.sync.setup(inp.value);
+      d.close();
+      toast('Sync is on');
+    } catch (e) {
+      console.error(e);
+      msg.textContent = syncError(e); msg.classList.add('bad');
+      go.disabled = false; go.textContent = 'Turn on sync';
+    }
+  };
+}
+// The first time this device's own closet meets the synced one, for what both have set differently.
+function askJoin({ count, here, there }) {
+  return new Promise(res => {
+    let pick = 'remote';
+    const line = c => `${plural(c.items, 'piece')}, ${plural(c.outfits, 'outfit')}, ${plural(c.plan, 'planned day')}`;
+    const d = sheet(`${head('Which closet wins?')}
+      <p class="lead">This device has its own closet, and ${plural(count, 'thing is', 'things are')} set differently in the synced one. Pick whose version to keep for those. Anything that’s only on one side is kept either way.</p>
+      <div class="storebox"><b>Synced closet</b><span class="small">${line(there)}</span></div>
+      <div class="storebox lockbox"><b>This device</b><span class="small">${line(here)}</span></div>
+      <div class="acts"><button type="button" class="btn coral" data-k="remote">Keep the synced closet’s</button><button type="button" class="btn soft" data-k="local">Keep this device’s</button></div>`, () => res(pick));
+    d.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { pick = b.dataset.k; d.close(); } });
+  });
+}
+async function syncAction(a) {
+  if (a === 'setup') return openSyncSetup();
+  if (a === 'syncnow') { store.sync.now(); return toast('Syncing…'); }
+  if (a === 'syncoff') {
+    const ok = await ask('Turn off sync?', 'Every device keeps the closet it has now, but changes stop being shared. The synced copy stays in your repository, locked with your password, and you can turn sync on again any time.', 'Turn off sync', true);
+    if (!ok) return;
+    try { await store.sync.stop(); toast('Sync is off'); } catch (e) { console.error(e); toast('Couldn’t turn off sync. Check your connection and try again.'); }
+  }
+  if (a === 'restart') {
+    const ok = await ask('Use this device’s closet?', 'The synced closet can’t be read with this password, so it’s replaced with the closet on this device. Other devices pick it up the next time they open the page.', 'Replace it', true);
+    if (!ok) return;
+    try { await store.sync.restart(); toast('Synced closet replaced'); } catch (e) { console.error(e); toast(syncError(e)); }
+  }
 }
 
 /* ================= pictures ================= */
@@ -1508,7 +1624,7 @@ async function loadBodySeed() {
 // Measurements sent in chat go into the account once, so they can be edited like any other.
 // Pieces saved back when jewelry was a sub-section of Accessories move to Jewelry, with the outfits that wore them.
 async function moveOldJewelry() {
-  if (!(await ready())) return;
+  if (!(await ready(true))) return;
   const old = [...S.items.values()].filter(oldJewel);
   if (!old.length) return;
   for (const it of old) save('items', { ...it, cat: 'jewel', sub: jewelSub(it.name) });
@@ -1522,7 +1638,7 @@ async function moveOldJewelry() {
 // Move them over, unless you changed the kind yourself since.
 async function refreshStarterKinds() {
   if (!starter) return;
-  if (!(await ready())) return;
+  if (!(await ready(true))) return;
   let n = 0;
   for (const s of starter.items) {
     const it = S.items.get(s.id);
@@ -1534,7 +1650,7 @@ async function refreshStarterKinds() {
 }
 async function seedBody() {
   if (!bodySeed || S.prefs.has('body') || ls.get('bodySeeded', false)) return;
-  if (!(await ready())) return;
+  if (!(await ready(true))) return;
   if (S.prefs.has('body')) return;
   save('prefs', { id: 'body', m: bodySeed, updated: Date.now() });
   ls.set('bodySeeded', true);
@@ -2222,7 +2338,7 @@ async function importBackup(file) {
   toast(`Imported ${plural(n, 'piece')} and ${plural(m, 'outfit')}`);
 }
 async function wipeAll() {
-  const ok = await ask('Delete everything?', 'This removes every piece, photo, outfit, plan and your measurements from this closet, and it can’t be undone. Export a backup first if you might want it back.', 'Delete everything', true);
+  const ok = await ask('Delete everything?', `This removes every piece, photo, outfit, plan and your measurements from this closet${synced() ? ', on every device that syncs' : ''}, and it can’t be undone. Export a backup first if you might want it back.`, 'Delete everything', true);
   if (!ok) return;
   const imgs = [...S.items.values()].map(i => i.img).filter(Boolean);
   for (const k of Store.KINDS) for (const id of [...S[k].keys()]) remove(k, id);
@@ -2241,7 +2357,7 @@ function openSettings() {
   const starterLeft = pendingStarter();
   const locked = window.outfitterLock;
   const d = sheet(`${head('Settings &amp; backup')}
-    <div class="storebox"><b>${where[0]}</b><span class="small">${where[1]}</span></div>
+    ${store.sync ? syncBoxHTML() : `<div class="storebox"><b>${where[0]}</b><span class="small">${where[1]}</span></div>`}
     ${locked ? `<div class="storebox lockbox"><b>${I.lock} Password-locked</b><span class="small">${locked.remembered ? 'This phone stays unlocked.' : 'Asks for the password each visit.'} On a friend’s phone, lock and erase when you’re done.</span>
       <div class="acts"><button type="button" class="btn soft" data-a="lock">Lock now</button><button type="button" class="btn ghost danger" data-a="lockwipe">Lock &amp; erase from this phone</button></div></div>` : ''}
     <fieldset class="fld typepick"><legend>Font style</legend>
@@ -2273,12 +2389,15 @@ function openSettings() {
     if (a === 'wipe') { d.close(); wipeAll(); }
     if (a === 'lock') { d.close(); lockPhone(false); }
     if (a === 'lockwipe') { d.close(); lockPhone(true); }
+    if (['setup', 'syncnow', 'syncoff', 'restart'].includes(a)) { if (a !== 'syncnow') d.close(); syncAction(a); }
   });
 }
 // Locked site only: forget the password here, and optionally the closet this browser keeps.
 async function lockPhone(erase) {
   if (erase) {
-    const ok = await ask('Lock and erase?', 'This removes the closet, photos and settings saved in this browser, then locks the page. Pieces you added only on this phone are gone unless you exported a backup.', 'Lock & erase', true);
+    const ok = await ask('Lock and erase?', synced()
+      ? 'This removes the closet, photos and settings saved in this browser, then locks the page. Your synced closet stays safe and comes back when you unlock again.'
+      : 'This removes the closet, photos and settings saved in this browser, then locks the page. Pieces you added only on this phone are gone unless you exported a backup.', 'Lock & erase', true);
     if (!ok) return;
     await chain;
     try { store.close?.(); } catch (e) { /* already closed */ }
@@ -2295,7 +2414,10 @@ function openHelp() {
     [I.mix, 'Mix outfits', 'Swipe each row on the blue mat. Tap the lock to keep a piece, then Shuffle the rest for ideas. Turn rows like Bag or Extra on and off above the mat. Save the looks you like.'],
     [I.case, 'With me or at home', 'Traveling? Tap Pack on the closet page and pick what’s in your suitcase. The switch at the top shows what’s with you, and Mix only uses those pieces. Switch to Everything any time.'],
     [I.cal, 'Plan and log', 'Put outfits on days in Plan. Tap “I wore it” on the closet page, and Insights shows what you wear most and what’s waiting.'],
-    [I.down, 'Keep it safe', store.kind === 'cloud' ? 'Your closet is saved to your account, so it’s on your phone and laptop. Export a backup any time from Settings.' : 'Your closet is saved in this browser. Export a backup from Settings to keep it safe or move it.'],
+    [I.down, 'Keep it safe', store.kind === 'cloud' ? 'Your closet is saved to your account, so it’s on your phone and laptop. Export a backup any time from Settings.'
+      : synced() ? 'Your closet syncs between every device that opens this page with the password. Export a backup any time from Settings.'
+      : store.sync ? 'Your closet is saved in this browser. Turn on sync in Settings to share it between your phone and laptop, or export a backup to keep it safe.'
+      : 'Your closet is saved in this browser. Export a backup from Settings to keep it safe or move it.'],
   ];
   const d = sheet(`${head('How it works')}
     <ol class="steps">${steps.map(([ic, t, p]) => `<li><span>${ic}</span><div><h4>${t}</h4><p>${p}</p></div></li>`).join('')}</ol>
@@ -2466,6 +2588,12 @@ async function boot() {
       const d = await store.load();
       for (const k of Store.KINDS) S[k] = new Map((d[k] || []).map(o => [o.id, o]));
     } catch (e) { console.error(e); }
+    if (store.sync) {
+      store.sync.onChange = onSynced;
+      store.sync.onState = onSyncState;
+      store.sync.onJoin = askJoin;
+      store.sync.onImages = () => { if (booted) render(); };
+    }
     if (store.kind === 'memory') note('This browser isn’t letting the page save. Export a backup from Settings before you close it.');
     else if (store.note === 'signed-out') note('Sign in to keep your closet in your account. For now it’s saved in this browser.');
   }
@@ -2475,6 +2603,7 @@ async function boot() {
   const sp = $('#splash');
   sp.classList.add('gone');
   setTimeout(() => sp.remove(), 400);
+  if (store.sync) store.sync.start(); // first, so the tidy-ups below wait for the synced closet
   seedBody();
   moveOldJewelry();
   refreshStarterKinds();

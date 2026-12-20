@@ -29,7 +29,7 @@ A phone-friendly wardrobe organizer. Photograph your clothes, sort them into sec
 
 - On a normal web host, the closet is stored in the browser with IndexedDB, so it stays on that phone or computer. Use **Settings › Export a backup** to move it or keep it safe.
 - In the hosted version, each person's closet is saved privately to their account, so it is the same on phone and laptop.
-- On the password-locked copy (below), the closet is kept in the browser of each phone that opens it, like any normal web host.
+- On the password-locked copy (below), each device keeps its own copy in the browser, and once sync is turned on every device that has the password shares one closet.
 
 ## Password-locked copy
 
@@ -37,7 +37,24 @@ A phone-friendly wardrobe organizer. Photograph your clothes, sort them into sec
 
 - Capitals, spaces and hyphens don't matter when typing the password.
 - **Keep this phone unlocked** remembers the key on that phone. **Settings › Password-locked** has **Lock now** and **Lock & erase from this phone** (for a friend's phone). Opening the address with `?lock` at the end also locks it.
-- Each phone keeps its own closet: move pieces between phones with **Export a backup** and **Import a backup**. **Style me** and photo auto-fill only work in the hosted version, so they stay hidden here.
+- **Style me** and photo auto-fill only work in the hosted version, so they stay hidden here.
+
+### Sync between devices
+
+Until sync is on, each phone or laptop keeps its own closet. **Settings › Turn on sync** shares one closet between every device that opens the site with the password. It's set up once, on one device, with a GitHub key:
+
+1. Open [GitHub's new fine-grained token page](https://github.com/settings/personal-access-tokens/new).
+2. Name it, pick the longest expiration, choose **Only select repositories** and pick this repository.
+3. Under **Permissions**, add **Contents** with **Read and write**, generate it, and paste it into the site.
+
+How it works (`js/sync.js`):
+
+- The closet and photos are saved on a separate branch, `closet-data`, of this repository, encrypted with the same key as the vault. Pages never builds from that branch, and nothing on it can be read without the password.
+- The GitHub key is kept on that branch too, encrypted the same way, so the other devices pick it up after unlocking: nobody has to type it twice. Anyone who knows the password can therefore change the closet and this repository's files, so share the password only with people you trust, and revoke the key on GitHub to stop sync at once.
+- Each device still keeps its own copy, so the closet opens fast and works offline. Changes are sent a few seconds after they're made, and other devices fetch them when the page opens, when it comes back into view, and every 30 seconds while it's open. If two devices change the same piece, the later change wins.
+- The first time a device that already has its own closet joins, it asks which version to keep for the pieces both have set differently. Pieces that are only on one side are kept either way.
+- Starter pieces' photos already come with the site, so only photos you add yourself are uploaded.
+- **Turn off sync** stops it on every device. Each keeps the closet it has, and the synced copy stays on the branch.
 
 To rebuild it after changing the app or `mine/` (the password is never stored in the repository):
 
@@ -45,7 +62,7 @@ To rebuild it after changing the app or `mine/` (the password is never stored in
 OUTFITTER_PASSWORD='your four words' node tools/build-locked-site.mjs
 ```
 
-Using a new password makes a new vault, but old vaults stay in the git history and still open with the old password.
+While the password stays the same, a rebuild keeps the same salt, so phones that chose to stay unlocked stay unlocked and the synced closet can still be read. Using a new password makes a new vault and a new key: every device asks for the new password, and sync has to be turned on again (Settings offers to replace the synced closet with the one on that device). Old vaults stay in the git history and still open with the old password.
 
 To serve it: **Settings › Pages › Deploy from a branch**, pick the branch and the `/docs` folder.
 
@@ -72,6 +89,7 @@ To put it online for free with GitHub Pages: in the repository, open **Settings 
 | `js/shapes.js` | Drawn garments for pieces without photos |
 | `js/imaging.js` | Background removal, trimming and color picking |
 | `js/store.js` | Saving: browser storage, or account storage in the hosted version |
+| `js/sync.js` | Sync between devices for the password-locked copy, through an encrypted branch of this repository |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Install to home screen and offline use |
 | `tools/build-locked-site.mjs`, `tools/locked/gate.html` | Builds the password-locked copy in `docs/` |
 | `docs/` | The password-locked copy: unlock page and encrypted vault |

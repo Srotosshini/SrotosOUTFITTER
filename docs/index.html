@@ -17,7 +17,7 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" data-gate href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..800;1,9..40,400..800&family=Instrument+Serif:ital@0;1&display=swap">
-<!-- The locked copy of Srotos Outfitter (build cbda6342a5). Made by tools/build-locked-site.mjs. -->
+<!-- The locked copy of Srotos Outfitter (build 0d112b4052). Made by tools/build-locked-site.mjs. -->
 <style data-gate>
 :root {
   --paper: #cfe3ff; --card: #f7fbff; --ink: #0f2a8a; --deep: #0f2a8a; --mute: #3b5394; --pop: #2457f5; --sky: #8ccfff; --p3: #d9dcff;
@@ -114,6 +114,8 @@ label.f { display: block; font: italic 400 21px/1.1 var(--serif); margin-bottom:
 'use strict';
 (() => {
   const KEY = 'srotos-lock'; // the remembered key on a phone that chose "Keep this phone unlocked"
+  const REPO = 'Srotosshini/SrotosOUTFITTER';   // where the closet syncs between devices (owner/name on GitHub)
+  const USES = ['encrypt', 'decrypt']; // the app also locks the synced closet with this key
   const $ = id => document.getElementById(id);
   const gate = $('gate'), form = $('form'), pw = $('pw'), go = $('go'), msg = $('msg'), keep = $('keep');
   const subtle = window.crypto && crypto.subtle;
@@ -148,7 +150,7 @@ label.f { display: block; font: italic 400 21px/1.1 var(--serif); margin-bottom:
   }
   async function derive(pass, v, extractable) {
     const base = await subtle.importKey('raw', new TextEncoder().encode(tidy(pass)), 'PBKDF2', false, ['deriveKey']);
-    return subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: v.salt, iterations: v.iterations }, base, { name: 'AES-GCM', length: 256 }, extractable, ['decrypt']);
+    return subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: v.salt, iterations: v.iterations }, base, { name: 'AES-GCM', length: 256 }, extractable, USES);
   }
   const open = (key, v) => subtle.decrypt({ name: 'AES-GCM', iv: v.iv }, key, v.data);
 
@@ -162,13 +164,15 @@ label.f { display: block; font: italic 400 21px/1.1 var(--serif); margin-bottom:
   }
 
   // Swap this page for the app: its head, its body, then its scripts in order.
-  function launch(files, remembered) {
+  function launch(files, remembered, key) {
     const text = p => { const f = files.get(p); if (!f) throw new Error('missing ' + p); return new TextDecoder().decode(f.bytes); };
     const urls = {};
     for (const [p, f] of files) if (p.startsWith('mine/')) urls[p] = URL.createObjectURL(new Blob([f.bytes], { type: f.type }));
     window.outfitterFiles = Object.freeze(urls);
     window.outfitterLock = Object.freeze({
       remembered,
+      key,
+      repo: /^[\w.-]+\/[\w.-]+$/.test(REPO) ? REPO : null,
       lock() { forget(); location.reload(); },
     });
     const doc = new DOMParser().parseFromString(text('index.html'), 'text/html');
@@ -199,8 +203,8 @@ label.f { display: block; font: italic 400 21px/1.1 var(--serif); margin-bottom:
     try {
       const v = await getVault();
       if (saved.s !== hex(v.salt)) { forget(); return false; } // a new password since this phone was unlocked
-      const key = await subtle.importKey('raw', unb64(saved.k), 'AES-GCM', false, ['decrypt']);
-      launch(unpack(await open(key, v)), true);
+      const key = await subtle.importKey('raw', unb64(saved.k), 'AES-GCM', false, USES);
+      launch(unpack(await open(key, v)), true, key);
       return true;
     } catch (e) { forget(); return false; }
   }
@@ -218,7 +222,9 @@ label.f { display: block; font: italic 400 21px/1.1 var(--serif); margin-bottom:
         try { localStorage.setItem(KEY, JSON.stringify({ s: hex(v.salt), k: b64(new Uint8Array(await subtle.exportKey('raw', key)))})); } catch (err) { /* private mode: ask again next time */ }
       }
       pw.value = '';
-      launch(unpack(plain), keep.checked);
+      let use = key;
+      if (keep.checked) use = await subtle.importKey('raw', await subtle.exportKey('raw', key), 'AES-GCM', false, USES); // hand the page a key it can't read out
+      launch(unpack(plain), keep.checked, use);
     } catch (err) {
       showForm('Not quite. Try again?', true);
       form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake');

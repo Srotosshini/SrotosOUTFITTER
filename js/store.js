@@ -1,7 +1,8 @@
 /* Where the closet is kept.
    - cloud: when the page runs in the hosted viewer, each person's closet is saved
      privately to their account (db) and photos go to artifact assets.
-   - local: anywhere else, IndexedDB in this browser.
+   - local: anywhere else, IndexedDB in this browser. On the password-locked site it's also
+     synced between devices once sync is turned on (js/sync.js).
    - memory: last resort when the browser allows no storage at all. */
 const Store = (() => {
   const KINDS = ['items', 'outfits', 'plan', 'prefs']; // prefs: one-off settings such as body measurements
@@ -53,6 +54,9 @@ const Store = (() => {
         await req(os('images', 'readwrite').delete(ref));
         if (urls.has(ref)) { URL.revokeObjectURL(urls.get(ref)); urls.delete(ref); }
       },
+      // For sync: a photo's bytes, and keeping one fetched from another device under its own name.
+      async blob(ref) { const rec = await req(os('images', 'readonly').get(ref)); return rec ? rec.blob : null; },
+      keepImage: (ref, blob) => req(os('images', 'readwrite').put({ id: ref, blob })),
     };
   }
 
@@ -132,7 +136,12 @@ const Store = (() => {
         } else note = 'timeout';
       } catch (e) { note = 'error'; }
     }
-    try { return Object.assign(await local(), { note }); } catch (e) { return Object.assign(memory(), { note: note || 'no-storage' }); }
+    let here;
+    try { here = await local(); } catch (e) { return Object.assign(memory(), { note: note || 'no-storage' }); }
+    // The password-locked site hands over its key and repository, so the closet can sync between devices.
+    const lock = window.outfitterLock;
+    if (lock && lock.key && lock.repo && typeof Sync !== 'undefined') return Object.assign(Sync.wrap(here, lock, KINDS), { note });
+    return Object.assign(here, { note });
   }
 
   return { open, host, KINDS };

@@ -520,6 +520,14 @@ dialog.sheet::backdrop { background: var(--veil); }
 .lockbox b { display: flex; align-items: center; gap: 6px; }
 .lockbox .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .lockbox .acts .btn { flex: 1 1 auto; }
+.syncbox { background: var(--p4); transform: rotate(.4deg); }
+.syncbox b { display: flex; align-items: center; gap: 6px; }
+.syncbox b svg { width: 20px; height: 20px; flex: none; }
+.syncbox .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.syncbox .acts .btn { flex: 1 1 auto; }
+.howto { margin: 0 0 16px; padding-left: 22px; display: grid; gap: 8px; }
+.howto a { color: var(--pop); font-weight: 600; }
+.small.bad { color: var(--danger); font-weight: 600; }
 .small { font-size: 13px; color: var(--mute); }
 
 /* ---------- toast & splash ---------- */
